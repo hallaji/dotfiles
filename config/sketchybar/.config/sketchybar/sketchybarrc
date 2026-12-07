@@ -176,13 +176,13 @@ date=(
 
 weekday=(
   icon="󱨱"
-  update_freq=3600
+  update_freq=60
   script="$PLUGIN_DIR/weekday.sh"
 )
 
 week=(
   icon="󱨴"
-  update_freq=3600
+  update_freq=60
   script="$PLUGIN_DIR/week.sh"
 )
 
@@ -196,11 +196,11 @@ volume=(
 )
 
 sketchybar \
-  --add item clock right --set clock "${clock[@]}" \
+  --add item clock right --set clock "${clock[@]}" --subscribe clock system_woke \
   --add item separator-clock right --set separator-clock "${separator[@]}" \
-  --add item date right --set date "${date[@]}" \
-  --add item weekday right --set weekday "${weekday[@]}" \
-  --add item week right --set week "${week[@]}" \
+  --add item date right --set date "${date[@]}" --subscribe date system_woke \
+  --add item weekday right --set weekday "${weekday[@]}" --subscribe weekday system_woke \
+  --add item week right --set week "${week[@]}" --subscribe week system_woke \
   --add item separator-week right --set separator-week "${separator[@]}" \
   --add item battery right --set battery "${battery[@]}" --subscribe battery system_woke power_source_change \
   --add item volume right --set volume "${volume[@]}" --subscribe volume volume_change
