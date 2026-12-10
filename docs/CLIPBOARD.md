@@ -37,7 +37,10 @@ flowchart LR
 | tmux — mouse                   | Drag in a pane (copies on release)        | tmux-yank               |
 | tmux — mouse                   | Double-click = word · Triple-click = line | tmux-yank               |
 | Vim                            | `yy` · `y{motion}` · visual `y`           | `clipboard=unnamedplus` |
-| Shell (zsh vi-mode)            | Normal mode: `yy`, `dd`, `x`, `cw`, …     | `pbcopy` wrappers       |
+| Shell (zsh vi-mode)            | Normal mode: `yy`, `dd`, `x`, `cw`, …     | `pbcopy` wrappers¹      |
+
+¹ On Linux the same wrappers use `wl-copy`/`wl-paste` under Wayland and `xclip`
+under X11 (see [ZSH.md](ZSH.md#clipboard-integration)).
 
 ## Paste
 
