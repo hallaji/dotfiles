@@ -27,7 +27,7 @@ yank_and_put() {
 }
 
 @test "linux on wayland copies via wl-copy and pastes via wl-paste" {
-  PATH="$STUB:/usr/bin:/bin" WAYLAND_DISPLAY=wayland-0 DISPLAY='' run yank_and_put linux-gnu
+  PATH="$STUB:$PATH" WAYLAND_DISPLAY=wayland-0 DISPLAY='' run yank_and_put linux-gnu
   [ "$status" -eq 0 ]
   [ "$output" = "put=from-wl-paste" ]
   [ "$(head -n1 "$CLIP")" = "wl-copy " ]
@@ -35,19 +35,19 @@ yank_and_put() {
 }
 
 @test "linux on x11 copies via xclip to the clipboard selection" {
-  PATH="$STUB:/usr/bin:/bin" WAYLAND_DISPLAY='' DISPLAY=:0 run yank_and_put linux-gnu
+  PATH="$STUB:$PATH" WAYLAND_DISPLAY='' DISPLAY=:0 run yank_and_put linux-gnu
   [ "$output" = "put=from-xclip" ]
   [ "$(head -n1 "$CLIP")" = "xclip -selection clipboard" ]
   [ "$(tail -n1 "$CLIP")" = "hello" ]
 }
 
 @test "macOS copies via pbcopy" {
-  PATH="$STUB:/usr/bin:/bin" run yank_and_put darwin24.0
+  PATH="$STUB:$PATH" run yank_and_put darwin24.0
   [ "$(head -n1 "$CLIP")" = "pbcopy " ]
 }
 
 @test "no clipboard backend leaves the default vi widgets untouched" {
-  PATH="/usr/bin:/bin" WAYLAND_DISPLAY='' DISPLAY='' run zsh -c "zle() { :; }; bindkey() { :; }
+  WAYLAND_DISPLAY='' DISPLAY='' run zsh -c "zle() { :; }; bindkey() { :; }
     OSTYPE=linux-gnu; source '$BINDINGS_ZSH'
     (( \$+functions[_clip-vi-yank] )) && echo defined || echo undefined"
   [ "$output" = "undefined" ]
