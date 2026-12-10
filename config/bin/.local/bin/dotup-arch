@@ -126,9 +126,9 @@ pacman -Q 1password &>/dev/null || {
 }
 
 # 1Password CLI (official manual install; 1Password ships no Arch package).
-# Bump OP_VERSION to upgrade.
+# Bump OP_VERSION to upgrade; releases: https://app-updates.agilebits.com/product_history/CLI2
 # https://developer.1password.com/docs/cli/get-started/
-OP_VERSION=2.41.0
+OP_VERSION=2.43.0
 case "$(uname -m)" in
 aarch64 | arm64) op_arch=arm64 ;;
 armv7l) op_arch=arm ;;
