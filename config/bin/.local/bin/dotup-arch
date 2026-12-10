@@ -118,7 +118,9 @@ sudo snap refresh
 # (~/.1password/agent.sock) and op-ssh-sign (/opt/1Password) that .env points
 # git signing at.
 # https://support.1password.com/install-linux/#arch-linux
-pacman -Q 1password &>/dev/null || {
+# Skipped when already present, whether from this AUR package or another
+# install (e.g. the tarball, which also lives in /opt/1Password).
+pacman -Q 1password &>/dev/null || [ -x /opt/1Password/1password ] || {
   curl -sS https://downloads.1password.com/linux/keys/1password.asc | gpg --import &&
     sudo rm -rf /tmp/1password &&
     git clone https://aur.archlinux.org/1password.git /tmp/1password &&
