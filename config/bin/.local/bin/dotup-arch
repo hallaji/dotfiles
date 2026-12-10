@@ -46,6 +46,7 @@ sudo pacman -S --needed \
   ghostty \
   git \
   github-cli \
+  gnupg \
   go \
   hyprland \
   i3 \
@@ -60,14 +61,17 @@ sudo pacman -S --needed \
   neovim \
   openssh \
   pam-u2f \
+  pinentry \
   sequoia-sq \
   stow \
+  the_silver_searcher \
   tk \
   tmux \
   tree-sitter-cli \
   ttf-jetbrains-mono-nerd \
   vim \
   wget \
+  wl-clipboard \
   wofi \
   xclip \
   yubikey-manager \
@@ -78,22 +82,24 @@ sudo pacman -S --needed \
 # https://aur.archlinux.org
 
 # https://github.com/Jguer/yay
-sudo rm -rf /tmp/yay &&
-  git clone https://aur.archlinux.org/yay.git /tmp/yay &&
-  cd /tmp/yay &&
-  makepkg -si --noconfirm
+type yay &>/dev/null || {
+  sudo rm -rf /tmp/yay &&
+    git clone https://aur.archlinux.org/yay.git /tmp/yay &&
+    (cd /tmp/yay && makepkg -si --noconfirm)
+}
 
 # https://asdf-vm.com/guide/getting-started.html#_1-install-asdf
-yay -S asdf-vm
+yay -S --needed asdf-vm
 
 # https://ohmyposh.dev/docs/installation/linux
-yay -S oh-my-posh-bin
+yay -S --needed oh-my-posh-bin
 
 # https://snapcraft.io/docs/tutorials/install-the-daemon/arch-linux/
-sudo rm -rf /tmp/snapd &&
-  git clone https://aur.archlinux.org/snapd.git /tmp/snapd &&
-  cd /tmp/snapd &&
-  makepkg -si --noconfirm
+type snap &>/dev/null || {
+  sudo rm -rf /tmp/snapd &&
+    git clone https://aur.archlinux.org/snapd.git /tmp/snapd &&
+    (cd /tmp/snapd && makepkg -si --noconfirm)
+}
 sudo systemctl enable --now snapd.socket
 sudo systemctl enable --now snapd.apparmor.service
 [ -e /snap ] || sudo ln -s /var/lib/snapd/snap /snap
@@ -106,15 +112,12 @@ sudo snap install spotify
 sudo snap install code --classic
 sudo snap refresh
 
-# 1Pssword CLI
-# https://developer.1password.com/docs/cli/get-started/#step-1-install-1password-cli
-wget "https://cache.agilebits.com/dist/1P/op2/pkg/v2.33.1/op_linux_amd64_v2.33.1.zip" -O op.zip &&
-  unzip -d op op.zip &&
-  sudo mv op/op /usr/local/bin/ &&
-  rm -r op.zip op &&
-  sudo groupadd -f onepassword-cli &&
-  sudo chgrp onepassword-cli /usr/local/bin/op &&
-  sudo chmod g+s /usr/local/bin/op
+# 1Password desktop app and CLI. The app provides the SSH agent
+# (~/.1password/agent.sock) and op-ssh-sign (/opt/1Password) that .env points
+# git signing at; the AUR CLI package handles the arch and onepassword-cli group.
+# https://support.1password.com/install-linux/#arch-linux
+# https://developer.1password.com/docs/cli/get-started/
+yay -S --needed 1password 1password-cli
 
 # Supabase CLI
 # https://supabase.com/docs/guides/local-development/cli/getting-started

@@ -120,13 +120,15 @@ flowchart TD
 
 ## Clipboard integration
 
-Vi operations are wired to the macOS clipboard: `y`, `Y`, `d`, `D`, `x`, `c`,
-`C` copy the affected text out via `pbcopy`, and `p` / `P` paste whatever is
-on the clipboard via `pbpaste` — so text moves freely between the command
-line, vim, tmux and GUI apps. The full flow is in [CLIPBOARD.md](CLIPBOARD.md).
+Vi operations are wired to the system clipboard: `y`, `Y`, `d`, `D`, `x`, `c`,
+`C` copy the affected text out, and `p` / `P` paste whatever is on the
+clipboard — so text moves freely between the command line, vim, tmux and GUI
+apps. The full flow is in [CLIPBOARD.md](CLIPBOARD.md).
 
-> This mirroring hardcodes `pbcopy`/`pbpaste` and is currently macOS-only
-> (noted as a portability gap in [ARCHITECTURE.md](ARCHITECTURE.md)).
+The backend is picked when the shell starts: `pbcopy`/`pbpaste` on macOS,
+`wl-copy`/`wl-paste` on a Wayland session (Hyprland), and `xclip` on X11. With
+no backend (e.g. a bare SSH session) the vi widgets keep their default,
+shell-local behavior.
 
 ---
 

@@ -23,15 +23,25 @@ _fuzzy_cd_widget() {
 }
 zle -N _fuzzy_cd_widget
 
-# Mirror vi yank/delete to the macOS clipboard (pbcopy); put pulls from pbpaste
-for w in vi-yank vi-yank-eol vi-delete vi-delete-char vi-change vi-change-eol vi-kill-eol; do
-  eval "_clip-$w() { zle .$w && printf '%s' \"\$CUTBUFFER\" | pbcopy }; zle -N $w _clip-$w"
-done
-unset w
-_clip-vi-put-after()  { CUTBUFFER=$(pbpaste); zle .vi-put-after }
-_clip-vi-put-before() { CUTBUFFER=$(pbpaste); zle .vi-put-before }
-zle -N vi-put-after  _clip-vi-put-after
-zle -N vi-put-before _clip-vi-put-before
+# Mirror vi yank/delete to the system clipboard; put pulls from it. The backend
+# is picked per OS: pbcopy on macOS, wl-clipboard on Wayland, xclip on X11.
+if [[ "$OSTYPE" == darwin* ]]; then
+  _clip_copy=(pbcopy) _clip_paste=(pbpaste)
+elif [[ -n "$WAYLAND_DISPLAY" ]] && (( $+commands[wl-copy] )); then
+  _clip_copy=(wl-copy) _clip_paste=(wl-paste --no-newline)
+elif [[ -n "$DISPLAY" ]] && (( $+commands[xclip] )); then
+  _clip_copy=(xclip -selection clipboard) _clip_paste=(xclip -selection clipboard -o)
+fi
+if (( ${#_clip_copy} )); then
+  for w in vi-yank vi-yank-eol vi-delete vi-delete-char vi-change vi-change-eol vi-kill-eol; do
+    eval "_clip-$w() { zle .$w && printf '%s' \"\$CUTBUFFER\" | \"\${_clip_copy[@]}\" 2>/dev/null }; zle -N $w _clip-$w"
+  done
+  unset w
+  _clip-vi-put-after()  { CUTBUFFER=$("${_clip_paste[@]}" 2>/dev/null); zle .vi-put-after }
+  _clip-vi-put-before() { CUTBUFFER=$("${_clip_paste[@]}" 2>/dev/null); zle .vi-put-before }
+  zle -N vi-put-after  _clip-vi-put-after
+  zle -N vi-put-before _clip-vi-put-before
+fi
 
 # ┌┐ ┬┌┐┌┌┬┐┬┌┐┌┌─┐┌─┐
 # ├┴┐││││ │││││││ ┬└─┐

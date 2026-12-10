@@ -151,18 +151,15 @@ flowchart LR
 | App launcher    | Alfred                                         | wofi / dmenu                             |
 | Service launch  | `dotup services` → launchd (brew services)     | Hyprland session (no dotup hook yet)     |
 | `daemons` check | `launchctl` labels (skhd, sketchybar, borders) | `pgrep` (Hyprland)                       |
-| Clipboard       | `pbcopy` / `pbpaste`                           | `xclip`                                  |
+| Clipboard       | `pbcopy` / `pbpaste`                           | `wl-clipboard` (Wayland), `xclip` (X11)  |
 | Secrets / 2FA   | 1Password CLI + pinentry-mac                   | 1Password CLI + pam-u2f / libfido2       |
 
 **Maturity:** macOS is the primary, fully wired setup; the Arch/Hyprland machine
 is supported but minimal and still growing (the `daemons` check only watches
-`Hyprland`). Two known parity gaps to close as Linux matures:
+`Hyprland`). One known parity gap to close as Linux matures:
 
 - `dotup services` only starts the macOS daemons; there is no Linux equivalent
   (e.g. `systemd --user` units) yet.
-- The zsh vi-mode clipboard mirroring in `config/zsh/.config/zsh/bindings.zsh`
-  hardcodes `pbcopy`/`pbpaste` (macOS-only); tmux copy/paste is already portable
-  via tmux-yank. A portable `clip` helper would close this.
 
 For keybindings see the per-tool playbooks — [NEOVIM.md](NEOVIM.md),
 [AEROSPACE.md](AEROSPACE.md), [HOTKEYS.md](HOTKEYS.md), [TMUX.md](TMUX.md),
