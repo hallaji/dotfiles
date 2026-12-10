@@ -69,6 +69,7 @@ sudo pacman -S --needed \
   tmux \
   tree-sitter-cli \
   ttf-jetbrains-mono-nerd \
+  unzip \
   vim \
   wget \
   wl-clipboard \
@@ -112,12 +113,40 @@ sudo snap install spotify
 sudo snap install code --classic
 sudo snap refresh
 
-# 1Password desktop app and CLI. The app provides the SSH agent
+# 1Password desktop app (official Arch route: AUR package built from source,
+# verified against 1Password's signing key). It provides the SSH agent
 # (~/.1password/agent.sock) and op-ssh-sign (/opt/1Password) that .env points
-# git signing at; the AUR CLI package handles the arch and onepassword-cli group.
+# git signing at.
 # https://support.1password.com/install-linux/#arch-linux
+pacman -Q 1password &>/dev/null || {
+  curl -sS https://downloads.1password.com/linux/keys/1password.asc | gpg --import &&
+    sudo rm -rf /tmp/1password &&
+    git clone https://aur.archlinux.org/1password.git /tmp/1password &&
+    (cd /tmp/1password && makepkg -si --noconfirm)
+}
+
+# 1Password CLI (official manual install; 1Password ships no Arch package).
+# Bump OP_VERSION to upgrade.
 # https://developer.1password.com/docs/cli/get-started/
-yay -S --needed 1password 1password-cli
+OP_VERSION=2.41.0
+case "$(uname -m)" in
+aarch64 | arm64) op_arch=arm64 ;;
+armv7l) op_arch=arm ;;
+i?86) op_arch=386 ;;
+*) op_arch=amd64 ;;
+esac
+if [ "$(op --version 2>/dev/null)" != "$OP_VERSION" ]; then
+  op_tmp="$(mktemp -d)"
+  wget "https://cache.agilebits.com/dist/1P/op2/pkg/v${OP_VERSION}/op_linux_${op_arch}_v${OP_VERSION}.zip" -O "$op_tmp/op.zip" &&
+    unzip -d "$op_tmp" "$op_tmp/op.zip" &&
+    gpg --keyserver keyserver.ubuntu.com --receive-keys 3FEF9748469ADBE15DA7CA80AC2D62742012EA22 &&
+    gpg --verify "$op_tmp/op.sig" "$op_tmp/op" &&
+    sudo mv "$op_tmp/op" /usr/local/bin/ &&
+    sudo groupadd -f onepassword-cli &&
+    sudo chgrp onepassword-cli /usr/local/bin/op &&
+    sudo chmod g+s /usr/local/bin/op
+  rm -rf "$op_tmp"
+fi
 
 # Supabase CLI
 # https://supabase.com/docs/guides/local-development/cli/getting-started
