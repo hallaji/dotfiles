@@ -158,12 +158,14 @@ if [ -z "$op_version" ]; then
 elif [ "$(op --version 2>/dev/null)" != "$op_version" ]; then
   op_tmp="$(mktemp -d)"
   # Verify in a throwaway keyring holding only 1Password's key, so a signature
-  # from any other key in the user's keyring can't pass.
-  op_gpg=(gpg --homedir "$op_tmp/gnupg")
-  mkdir -m 700 "$op_tmp/gnupg"
+  # from any other key in the user's keyring can't pass. The keyring lives in
+  # its own directory and only op/op.sig are extracted, so nothing from the
+  # not-yet-verified archive can land in it.
+  op_gnupg="$(mktemp -d)"
+  op_gpg=(gpg --homedir "$op_gnupg")
   if ! (
     wget "https://cache.agilebits.com/dist/1P/op2/pkg/v${op_version}/op_linux_${op_arch}_v${op_version}.zip" -O "$op_tmp/op.zip" &&
-      unzip -d "$op_tmp" "$op_tmp/op.zip" &&
+      unzip -j -d "$op_tmp" "$op_tmp/op.zip" op op.sig &&
       "${op_gpg[@]}" --keyserver keyserver.ubuntu.com --receive-keys 3FEF9748469ADBE15DA7CA80AC2D62742012EA22 &&
       "${op_gpg[@]}" --verify "$op_tmp/op.sig" "$op_tmp/op" &&
       sudo mv "$op_tmp/op" /usr/local/bin/ &&
@@ -171,11 +173,11 @@ elif [ "$(op --version 2>/dev/null)" != "$op_version" ]; then
       sudo chgrp onepassword-cli /usr/local/bin/op &&
       sudo chmod g+s /usr/local/bin/op
   ); then
-    rm -rf "$op_tmp"
+    rm -rf "$op_tmp" "$op_gnupg"
     echo "1Password CLI ${op_version} failed to install" >&2
     exit 1
   fi
-  rm -rf "$op_tmp"
+  rm -rf "$op_tmp" "$op_gnupg"
 fi
 
 # Supabase CLI
