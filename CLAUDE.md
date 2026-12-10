@@ -203,6 +203,11 @@ Standalone Go module (via devbox), no external deps. Eight checks, reported in
 this order: `profile`, `symlinks`, `templates`, `env`, `personal-env`, `tools`,
 `daemons`, `parsers`. Flags: `--json`, `--verbose`.
 
+`symlinks` and `templates` skip packages meant for another OS. They are listed
+in `osOnlyPackages` (`tools/doctor/symlinks.go`), which must match the README's
+"Mac-specific" and "Linux-specific" stow lines; `TestOSOnlyPackagesMatchReadme`
+enforces it, so add a new OS-only package to both.
+
 The `parsers` check parses the `ensure_installed` list out of
 `config/neovim/.config/nvim/lua/plugins/treesitter.lua` (the single source of
 truth — don't duplicate the list in Go) and verifies each language has a

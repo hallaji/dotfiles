@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -23,13 +24,17 @@ func (c *TemplatesCheck) Run(repoRoot string) Result {
 	home, _ := os.UserHomeDir()
 	globalIgnore := filepath.Join(repoRoot, stowDir, "gnustow", ".stow-global-ignore")
 
-	var ok, stale, missing int
+	var ok, stale, missing, skipped int
 	var details []string
 
 	pkgs, _ := filepath.Glob(filepath.Join(repoRoot, stowDir, "*"))
 	for _, pkg := range pkgs {
 		fi, err := os.Stat(pkg)
 		if err != nil || !fi.IsDir() {
+			continue
+		}
+		if skipPackage(pkg, runtime.GOOS) {
+			skipped++
 			continue
 		}
 		localIgnore := filepath.Join(pkg, ".stow-local-ignore")
@@ -80,9 +85,10 @@ func (c *TemplatesCheck) Run(repoRoot string) Result {
 		if missing > 0 {
 			msg += fmt.Sprintf(", %d not rendered", missing)
 		}
+		msg += skippedNote(skipped)
 		return Result{Check: "templates", Status: Fail, Message: msg, Details: details}
 	default:
-		return Result{Check: "templates", Status: Pass, Message: fmt.Sprintf("%d/%d up to date", ok, total)}
+		return Result{Check: "templates", Status: Pass, Message: fmt.Sprintf("%d/%d up to date", ok, total) + skippedNote(skipped)}
 	}
 }
 
