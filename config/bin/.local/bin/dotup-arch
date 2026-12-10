@@ -171,11 +171,17 @@ elif [ "$(op --version 2>/dev/null)" != "$op_version" ]; then
   # not-yet-verified archive can land in it.
   op_gnupg="$(mktemp -d)"
   op_gpg=(gpg --homedir "$op_gnupg")
+  # 1Password's signing key, fetched from their own download server (as in their
+  # Linux install docs) rather than a keyserver; the signature must be valid
+  # *and* made by this key: VALIDSIG's signing fingerprint (first field) or its
+  # primary-key fingerprint (last field, present for subkey signatures).
+  op_key=3FEF9748469ADBE15DA7CA80AC2D62742012EA22
   if ! (
     wget "https://cache.agilebits.com/dist/1P/op2/pkg/v${op_version}/op_linux_${op_arch}_v${op_version}.zip" -O "$op_tmp/op.zip" &&
       unzip -j -d "$op_tmp" "$op_tmp/op.zip" op op.sig &&
-      "${op_gpg[@]}" --keyserver keyserver.ubuntu.com --receive-keys 3FEF9748469ADBE15DA7CA80AC2D62742012EA22 &&
-      "${op_gpg[@]}" --verify "$op_tmp/op.sig" "$op_tmp/op" &&
+      curl -fsSL https://downloads.1password.com/linux/keys/1password.asc | "${op_gpg[@]}" --import &&
+      "${op_gpg[@]}" --status-fd 1 --verify "$op_tmp/op.sig" "$op_tmp/op" |
+      awk -v key="$op_key" '$1 == "[GNUPG:]" && $2 == "VALIDSIG" && ($3 == key || $NF == key) { ok = 1 } END { exit !ok }' &&
       sudo mv "$op_tmp/op" /usr/local/bin/ &&
       sudo groupadd -f onepassword-cli &&
       sudo chgrp onepassword-cli /usr/local/bin/op &&
