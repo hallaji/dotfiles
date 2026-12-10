@@ -292,7 +292,9 @@ make_arch_stub_path() {
   printf '#!/bin/sh\necho "curl $*" >>"$ARCH_LOG"\n[ -z "$CURL_FAIL" ] || exit 22\n' >"$ARCHSTUBS/curl"
   printf '#!/bin/sh\necho "sh $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/sh"
   printf '#!/bin/sh\necho "bash FORCE=$FORCE $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/bash"
-  chmod +x "$ARCHSTUBS"/*
+  # chmod only the stubs: the symlinked real tools may point into a read-only
+  # nix store.
+  for t in sudo pacman yay snap op wget curl sh bash; do chmod +x "$ARCHSTUBS/$t"; done
 }
 
 run_arch() {
