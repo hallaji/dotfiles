@@ -13,7 +13,9 @@ setup() {
     printf '#!/bin/sh\ncase "$*" in *-o) printf "from-%s"; exit ;; esac\necho "%s $*" >"%s"; cat >>"%s"\n' \
       "$bin" "$bin" "$CLIP" "$CLIP" >"$STUB/$bin"
   done
-  printf '#!/bin/sh\nprintf "from-wl-paste"\n' >"$STUB/wl-paste"
+  for bin in pbpaste wl-paste; do
+    printf '#!/bin/sh\nprintf "from-%s"\n' "$bin" >"$STUB/$bin"
+  done
   chmod +x "$STUB"/*
 }
 
@@ -43,6 +45,7 @@ yank_and_put() {
 
 @test "macOS copies via pbcopy" {
   PATH="$STUB:$PATH" run yank_and_put darwin24.0
+  [ "$output" = "put=from-pbpaste" ]
   [ "$(head -n1 "$CLIP")" = "pbcopy " ]
 }
 

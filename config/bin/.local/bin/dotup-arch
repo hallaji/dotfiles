@@ -144,14 +144,24 @@ if [ -z "$op_version" ]; then
   echo "Couldn't determine the latest 1Password CLI version — skipping" >&2
 elif [ "$(op --version 2>/dev/null)" != "$op_version" ]; then
   op_tmp="$(mktemp -d)"
-  wget "https://cache.agilebits.com/dist/1P/op2/pkg/v${op_version}/op_linux_${op_arch}_v${op_version}.zip" -O "$op_tmp/op.zip" &&
-    unzip -d "$op_tmp" "$op_tmp/op.zip" &&
-    gpg --keyserver keyserver.ubuntu.com --receive-keys 3FEF9748469ADBE15DA7CA80AC2D62742012EA22 &&
-    gpg --verify "$op_tmp/op.sig" "$op_tmp/op" &&
-    sudo mv "$op_tmp/op" /usr/local/bin/ &&
-    sudo groupadd -f onepassword-cli &&
-    sudo chgrp onepassword-cli /usr/local/bin/op &&
-    sudo chmod g+s /usr/local/bin/op
+  # Verify in a throwaway keyring holding only 1Password's key, so a signature
+  # from any other key in the user's keyring can't pass.
+  op_gpg=(gpg --homedir "$op_tmp/gnupg")
+  mkdir -m 700 "$op_tmp/gnupg"
+  if ! (
+    wget "https://cache.agilebits.com/dist/1P/op2/pkg/v${op_version}/op_linux_${op_arch}_v${op_version}.zip" -O "$op_tmp/op.zip" &&
+      unzip -d "$op_tmp" "$op_tmp/op.zip" &&
+      "${op_gpg[@]}" --keyserver keyserver.ubuntu.com --receive-keys 3FEF9748469ADBE15DA7CA80AC2D62742012EA22 &&
+      "${op_gpg[@]}" --verify "$op_tmp/op.sig" "$op_tmp/op" &&
+      sudo mv "$op_tmp/op" /usr/local/bin/ &&
+      sudo groupadd -f onepassword-cli &&
+      sudo chgrp onepassword-cli /usr/local/bin/op &&
+      sudo chmod g+s /usr/local/bin/op
+  ); then
+    rm -rf "$op_tmp"
+    echo "1Password CLI ${op_version} failed to install" >&2
+    exit 1
+  fi
   rm -rf "$op_tmp"
 fi
 
