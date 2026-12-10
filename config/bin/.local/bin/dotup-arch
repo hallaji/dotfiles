@@ -83,10 +83,15 @@ sudo pacman -S --needed \
 # https://aur.archlinux.org
 
 # https://github.com/Jguer/yay
-type yay &>/dev/null || {
+# Each guarded build below ends in an explicit exit: `set -e` doesn't stop on a
+# failure early in an `&&` chain, so it would otherwise carry on silently.
+type yay &>/dev/null || (
   sudo rm -rf /tmp/yay &&
     git clone https://aur.archlinux.org/yay.git /tmp/yay &&
-    (cd /tmp/yay && makepkg -si --noconfirm)
+    cd /tmp/yay && makepkg -si --noconfirm
+) || {
+  echo "yay failed to install" >&2
+  exit 1
 }
 
 # https://asdf-vm.com/guide/getting-started.html#_1-install-asdf
@@ -96,10 +101,13 @@ yay -S --needed asdf-vm
 yay -S --needed oh-my-posh-bin
 
 # https://snapcraft.io/docs/tutorials/install-the-daemon/arch-linux/
-type snap &>/dev/null || {
+type snap &>/dev/null || (
   sudo rm -rf /tmp/snapd &&
     git clone https://aur.archlinux.org/snapd.git /tmp/snapd &&
-    (cd /tmp/snapd && makepkg -si --noconfirm)
+    cd /tmp/snapd && makepkg -si --noconfirm
+) || {
+  echo "snapd failed to install" >&2
+  exit 1
 }
 sudo systemctl enable --now snapd.socket
 sudo systemctl enable --now snapd.apparmor.service
@@ -120,11 +128,14 @@ sudo snap refresh
 # https://support.1password.com/install-linux/#arch-linux
 # Skipped when already present, whether from this AUR package or another
 # install (e.g. the tarball, which also lives in /opt/1Password).
-pacman -Q 1password &>/dev/null || [ -x /opt/1Password/1password ] || {
+pacman -Q 1password &>/dev/null || [ -x /opt/1Password/1password ] || (
   curl -sS https://downloads.1password.com/linux/keys/1password.asc | gpg --import &&
     sudo rm -rf /tmp/1password &&
     git clone https://aur.archlinux.org/1password.git /tmp/1password &&
-    (cd /tmp/1password && makepkg -si --noconfirm)
+    cd /tmp/1password && makepkg -si --noconfirm
+) || {
+  echo "1Password desktop app failed to install" >&2
+  exit 1
 }
 
 # 1Password CLI (official manual install; 1Password ships no Arch package).
@@ -141,7 +152,9 @@ esac
 op_version="$(wget -qO- https://app-updates.agilebits.com/check/1/0/CLI2/en/2.0.0/N |
   grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)" || true
 if [ -z "$op_version" ]; then
-  echo "Couldn't determine the latest 1Password CLI version — skipping" >&2
+  # Keep an existing op rather than fail the run; a missing one is an error.
+  echo "Couldn't determine the latest 1Password CLI version" >&2
+  type op &>/dev/null || exit 1
 elif [ "$(op --version 2>/dev/null)" != "$op_version" ]; then
   op_tmp="$(mktemp -d)"
   # Verify in a throwaway keyring holding only 1Password's key, so a signature
