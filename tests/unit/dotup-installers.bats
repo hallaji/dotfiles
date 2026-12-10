@@ -271,3 +271,60 @@ ASDF
   # and no early-access / variant build is ever installed
   run ! grep -E 'jep401|milestone|3\.14\.0t' "$ASDF_LOG"
 }
+
+# Isolated PATH for dotup-arch: recording stubs for every package manager and
+# installer it calls, an os-release fixture that passes the Arch check, and
+# yay/snap/op/pacman present so only the nix/devbox section has work to do.
+# `sh` and `bash` on PATH are recorders too (the script itself runs under the
+# real bash by absolute path), so the piped installers' arguments are logged.
+make_arch_stub_path() {
+  ARCHSTUBS="$BATS_TEST_TMPDIR/archstubs"
+  mkdir -p "$ARCHSTUBS"
+  for t in cat grep uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
+  export DOTUP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
+  echo 'NAME="Arch Linux"' >"$DOTUP_OS_RELEASE"
+  export ARCH_LOG="$BATS_TEST_TMPDIR/arch.log"
+  : >"$ARCH_LOG"
+  for t in sudo pacman yay snap op wget; do
+    printf '#!/bin/sh\necho "%s $*" >>"$ARCH_LOG"\n' "$t" >"$ARCHSTUBS/$t"
+  done
+  # curl fails like `curl -f` on a 404 when CURL_FAIL is set.
+  printf '#!/bin/sh\necho "curl $*" >>"$ARCH_LOG"\n[ -z "$CURL_FAIL" ] || exit 22\n' >"$ARCHSTUBS/curl"
+  printf '#!/bin/sh\necho "sh $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/sh"
+  printf '#!/bin/sh\necho "bash FORCE=$FORCE $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/bash"
+  chmod +x "$ARCHSTUBS"/*
+}
+
+run_arch() {
+  run env PATH="$ARCHSTUBS" "$(command -v bash)" "$BIN/dotup-arch"
+}
+
+@test "dotup-arch installs nix (Determinate, wheel trusted) and devbox like macOS" {
+  make_arch_stub_path
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -q 'curl .*install\.determinate\.systems/nix' "$ARCH_LOG"
+  grep -q '^sh -s -- install --no-confirm --extra-conf trusted-users = root @wheel$' "$ARCH_LOG"
+  grep -q 'curl .*get\.jetify\.com/devbox' "$ARCH_LOG"
+  grep -q '^bash FORCE=1' "$ARCH_LOG"
+}
+
+@test "dotup-arch skips the nix/devbox installers when both are present" {
+  make_arch_stub_path
+  printf '#!/bin/sh\necho "nix (Nix) 2.36.0"\n' >"$ARCHSTUBS/nix"
+  printf '#!/bin/sh\nexit 0\n' >"$ARCHSTUBS/devbox"
+  chmod +x "$ARCHSTUBS/nix" "$ARCHSTUBS/devbox"
+
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Already installed: nix (Nix) 2.36.0"* ]]
+  run ! grep -E 'install\.determinate\.systems|get\.jetify\.com' "$ARCH_LOG"
+}
+
+@test "dotup-arch fails when the nix installer download fails" {
+  make_arch_stub_path
+  CURL_FAIL=1 run_arch
+  [ "$status" -ne 0 ]
+  # it stopped at nix: devbox and the package install never ran
+  run ! grep -E 'get\.jetify\.com|pacman -S --needed' "$ARCH_LOG"
+}

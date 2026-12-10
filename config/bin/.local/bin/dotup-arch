@@ -1,8 +1,11 @@
 #!/bin/bash
 
-set -e
+# pipefail: a failed download in `curl … | sh` must fail the run, not hand the
+# shell empty input that "succeeds".
+set -eo pipefail
 
-if ! grep -q "Arch Linux" /etc/os-release &>/dev/null; then
+# DOTUP_OS_RELEASE lets the tests point the Arch check at a fixture.
+if ! grep -q "Arch Linux" "${DOTUP_OS_RELEASE:-/etc/os-release}" &>/dev/null; then
   exit 0
 fi
 
