@@ -1,8 +1,11 @@
 #!/bin/bash
 
-set -e
+# pipefail: a failed download in `curl … | sh` must fail the run, not hand the
+# shell empty input that "succeeds".
+set -eo pipefail
 
-if ! grep -q "Arch Linux" /etc/os-release &>/dev/null; then
+# DOTUP_OS_RELEASE lets the tests point the Arch check at a fixture.
+if ! grep -q "Arch Linux" "${DOTUP_OS_RELEASE:-/etc/os-release}" &>/dev/null; then
   exit 0
 fi
 
@@ -17,15 +20,20 @@ EOF
 
 sudo pacman -Syu
 
-# Installing Nix
-# https://nix.dev/install-nix#install-nix
-
-type nix &>/dev/null || curl -L https://nixos.org/nix/install | sh -s -- --daemon
-
-# Installing Devbox
+# Installing Nix and Devbox, the same way as dotup-mac. Arch's admin group is
+# wheel (macOS's is admin).
+# https://docs.determinate.systems
 # https://www.jetify.com/docs/devbox/installing_devbox
 
-type devbox &>/dev/null || curl -fsSL https://get.jetify.com/devbox | bash
+if command -v nix &>/dev/null; then
+  echo "Already installed: $(nix --version)"
+else
+  # https://github.com/DeterminateSystems/nix-installer
+  echo "Nix not found, installing..."
+  curl --proto '=https' --tlsv1.2 -sSf -L https://install.determinate.systems/nix |
+    sh -s -- install --no-confirm --extra-conf "trusted-users = root @wheel"
+fi
+type devbox &>/dev/null || curl -fsSL https://get.jetify.com/devbox | FORCE=1 bash
 
 sudo pacman -S --needed \
   alacritty \
