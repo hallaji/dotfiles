@@ -55,14 +55,17 @@ configured_dir() {
   done
 }
 
-# Every place tmux-resurrect may keep snapshots: the configured @resurrect-dir,
-# its legacy ~/.tmux/resurrect default and its XDG default.
-dirs=()
-configured="$(configured_dir)"
-if [ -n "$configured" ]; then
-  dirs+=("$(expand_path "$configured")")
+# The dir tmux-resurrect saves to, resolved the same way it does: the
+# configured @resurrect-dir, else ~/.tmux/resurrect if it exists, else the XDG
+# data dir.
+dir="$(configured_dir)"
+if [ -n "$dir" ]; then
+  dir="$(expand_path "$dir")"
+elif [ -d "$HOME/.tmux/resurrect" ]; then
+  dir="$HOME/.tmux/resurrect"
+else
+  dir="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
 fi
-dirs+=("$HOME/.tmux/resurrect" "${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect")
 
 if ! $yes; then
   printf 'Delete saved tmux sessions and kill the tmux server? [y/N] '
@@ -90,13 +93,12 @@ if tmux kill-server 2>/dev/null; then
 fi
 
 # Delete only what tmux-resurrect writes, never anything else that shares a
-# configured dir: snapshots, the `last` link, the pane-contents archive and
+# custom dir: snapshots, the `last` link, the pane-contents archive and
 # its save/ and restore/ pane_contents working dirs (their parents only if
 # left empty).
-for dir in "${dirs[@]}"; do
-  [ -d "$dir" ] || continue
+if [ -d "$dir" ]; then
   rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz" \
     "$dir/save/pane_contents" "$dir/restore/pane_contents"
   rmdir "$dir/save" "$dir/restore" 2>/dev/null || true
   echo "Cleared $dir"
-done
+fi

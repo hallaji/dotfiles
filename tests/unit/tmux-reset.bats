@@ -10,8 +10,7 @@ setup() {
   export LOG="$BATS_TEST_TMPDIR/tmux.log"
   LEGACY="$HOME/.tmux/resurrect"
   XDG="$XDG_DATA_HOME/tmux/resurrect"
-  mkdir -p "$STUB" "$LEGACY" "$XDG"
-  touch "$LEGACY/tmux_resurrect_20260101T000000.txt"
+  mkdir -p "$STUB" "$XDG"
   touch "$XDG/tmux_resurrect_20260102T000000.txt" "$XDG/pane_contents.tar.gz"
   ln -s tmux_resurrect_20260102T000000.txt "$XDG/last"
   mkdir -p "$XDG/restore/pane_contents"
@@ -37,26 +36,32 @@ assert_cleared() {
   [ -z "$(ls -A "$1")" ]
 }
 
-@test "tmux-reset -y kills the server, then clears both default snapshot dirs" {
+@test "tmux-reset -y kills the server, then clears the XDG snapshot dir" {
   run bash "$SCRIPT" -y
   [ "$status" -eq 0 ]
-  [ -d "$LEGACY" ]
-  assert_cleared "$LEGACY"
+  [ -d "$XDG" ]
   assert_cleared "$XDG"
   grep -qx "kill-server" "$LOG"
   grep -qx "snapshots-present-at-kill" "$LOG"
+}
+
+@test "tmux-reset uses ~/.tmux/resurrect when it exists, as tmux-resurrect does" {
+  mkdir -p "$LEGACY"
+  touch "$LEGACY/tmux_resurrect_20260101T000000.txt"
+  run bash "$SCRIPT" -y
+  [ "$status" -eq 0 ]
+  assert_cleared "$LEGACY"
+  [ -L "$XDG/last" ]
 }
 
 @test "tmux-reset still clears when run inside tmux and its output goes away" {
   # Inside tmux the pane or job pipe closes with the server; `| true` closes
   # the pipe before the script writes its progress.
   run bash -c 'TMUX=/tmp/sock,1,0 bash "$1" -y | true' _ "$SCRIPT"
-  assert_cleared "$LEGACY"
   assert_cleared "$XDG"
 }
 
-@test "tmux-reset leaves files tmux-resurrect did not write" {
-  mkdir -p "$HOME/backups"
+@test "tmux-reset clears only the configured @resurrect-dir, and only resurrect's files" {
   mkdir -p "$HOME/backups/save/pane_contents" "$HOME/backups/restore/pane_contents"
   touch "$HOME/backups/tmux_resurrect_x.txt" "$HOME/backups/documents.tar"
   touch "$HOME/backups/save/pane_contents/pane-%1" "$HOME/backups/save/notes.txt"
@@ -67,6 +72,7 @@ assert_cleared() {
   [ ! -e "$HOME/backups/restore" ]
   [ -e "$HOME/backups/documents.tar" ]
   [ -e "$HOME/backups/save/notes.txt" ]
+  [ -L "$XDG/last" ]
 }
 
 @test "tmux-reset expands \$HOSTNAME in a configured @resurrect-dir" {
@@ -86,12 +92,11 @@ assert_cleared() {
   NO_SERVER=1 run bash "$SCRIPT" -y
   [ "$status" -eq 0 ]
   assert_cleared "$HOME/custom"
-  assert_cleared "$XDG"
+  [ -L "$XDG/last" ]
 }
 
 @test "tmux-reset clears a snapshot dir that is a symlink, keeping its target" {
-  rm -rf "$LEGACY"
-  mkdir -p "$HOME/storage"
+  mkdir -p "$HOME/storage" "$HOME/.tmux"
   touch "$HOME/storage/tmux_resurrect_x.txt"
   ln -s "$HOME/storage" "$LEGACY"
   run bash "$SCRIPT" -y
@@ -103,7 +108,7 @@ assert_cleared() {
 @test "tmux-reset keeps everything when the prompt is declined" {
   run bash "$SCRIPT" <<<"n"
   [ "$status" -eq 1 ]
-  [ -e "$LEGACY/tmux_resurrect_20260101T000000.txt" ]
+  [ -e "$XDG/tmux_resurrect_20260102T000000.txt" ]
   [ -L "$XDG/last" ]
   ! grep -qx "kill-server" "$LOG"
 }
@@ -111,7 +116,7 @@ assert_cleared() {
 @test "tmux-reset proceeds when the prompt is confirmed" {
   run bash "$SCRIPT" <<<"y"
   [ "$status" -eq 0 ]
-  assert_cleared "$LEGACY"
+  assert_cleared "$XDG"
   grep -qx "kill-server" "$LOG"
 }
 
@@ -119,5 +124,5 @@ assert_cleared() {
   run bash "$SCRIPT" --nope
   [ "$status" -eq 2 ]
   [ ! -e "$LOG" ] || ! grep -qx "kill-server" "$LOG"
-  [ -e "$LEGACY/tmux_resurrect_20260101T000000.txt" ]
+  [ -L "$XDG/last" ]
 }
