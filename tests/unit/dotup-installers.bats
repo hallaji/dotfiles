@@ -281,6 +281,8 @@ make_arch_stub_path() {
   ARCHSTUBS="$BATS_TEST_TMPDIR/archstubs"
   mkdir -p "$ARCHSTUBS"
   for t in cat grep tr uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
+  # Pin LANG to ~/.env's value so the locale step doesn't follow the runner's.
+  export LANG=en_AU.UTF-8
   export DOTUP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
   echo 'NAME="Arch Linux"' >"$DOTUP_OS_RELEASE"
   export ARCH_LOG="$BATS_TEST_TMPDIR/arch.log"
