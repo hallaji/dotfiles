@@ -8,6 +8,14 @@ cat <<EOF
 ┘└┘└─┘└─┘ └┘ ┴┴ ┴  └┘    └┘ ┴┴ ┴
 EOF
 
+# A devbox project env (e.g. direnv in ~/.dotfiles) puts nix's toolchain first,
+# so native gem extensions (msgpack, for the neovim gem) fail to compile.
+# devbox global is fine. Same guard as dotup-asdf.
+if [ -n "$DEVBOX_PROJECT_ROOT" ] && [[ "$DEVBOX_PROJECT_ROOT" != */devbox/global/* ]]; then
+  echo "!! Refusing to run inside the devbox env of $DEVBOX_PROJECT_ROOT: cd ~ and retry." >&2
+  exit 1
+fi
+
 # Neovim clients
 npm install -g neovim # https://github.com/neovim/node-client
 gem install neovim    # https://github.com/neovim/neovim-ruby
