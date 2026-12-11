@@ -15,7 +15,7 @@ setup() {
     typeset -f code_dirs stow_dotfiles add_gopath \
       aws_profile_names aws_config_decorate change_aws_profile \
       generate_aws_config change_gcloud_config start_ec2_session \
-      toggle_sketchybar figlet_show >/dev/null"
+      toggle_sketchybar figlet_show vpn_check >/dev/null"
   [ "$status" -eq 0 ]
 }
 
@@ -41,6 +41,38 @@ setup() {
 }
 
 # --- Tier B: branch logic via stubbed external tools ---
+
+@test "vpn_check names the IPv4 exit and reports a dropped IPv6 as blocked" {
+  # IPv4 answers with an org; IPv6 times out silently, as behind a VPN firewall
+  cat >"$STUB/curl" <<'EOF'
+#!/bin/sh
+case "$1" in
+  -4) printf 'AS64500 Example VPN Host' ;;
+  *) exit 28 ;;
+esac
+EOF
+  chmod +x "$STUB/curl"
+
+  run env PATH="$STUB:$PATH" zsh -c "source '$FUNCTIONS_ZSH' 2>/dev/null; vpn_check"
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "IPv4: AS64500 Example VPN Host" ]
+  [ "${lines[1]}" = "IPv6: blocked" ]
+}
+
+@test "vpn_check shows the IPv6 exit org when IPv6 is routed" {
+  cat >"$STUB/curl" <<'EOF'
+#!/bin/sh
+case "$1" in
+  -4) printf 'AS64500 Example VPN Host' ;;
+  -6) printf 'AS64501 Example Home ISP' ;;
+esac
+EOF
+  chmod +x "$STUB/curl"
+
+  run env PATH="$STUB:$PATH" zsh -c "source '$FUNCTIONS_ZSH' 2>/dev/null; vpn_check"
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = "IPv6: AS64501 Example Home ISP" ]
+}
 
 @test "change_gcloud_config reports when nothing is selected" {
   printf '#!/bin/sh\nprintf "%%s\\n" NAME foo bar\n' >"$STUB/gcloud"

@@ -81,6 +81,25 @@ add_gopath() {
   export PATH="$PATH:$(go env GOPATH)/bin"
 }
 
+# ┌┐┌┌─┐┌┬┐┬ ┬┌─┐┬─┐┬┌─
+# │││├┤  │ ││││ │├┬┘├┴┐
+# ┘└┘└─┘ ┴ └┴┘└─┘┴└─┴ ┴
+
+# Show the network each IP family exits through, to check a VPN for leaks: with
+# a VPN up, IPv4 should name the provider and IPv6 the provider or "blocked",
+# never the home ISP. A family with no route (or a firewall drop) reads "blocked".
+vpn_check() {
+  local family org
+  for family in 4 6; do
+    if [[ $family == 4 ]]; then
+      org=$(curl -4 -s -m 5 https://ipinfo.io/org 2>/dev/null)
+    else
+      org=$(curl -6 -s -m 5 https://v6.ipinfo.io/org 2>/dev/null)
+    fi
+    printf 'IPv%s: %s\n' "$family" "${org:-blocked}"
+  done
+}
+
 # ┌─┐┬ ┬┌─┐
 # ├─┤│││└─┐
 # ┴ ┴└┴┘└─┘
