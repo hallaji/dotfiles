@@ -22,13 +22,22 @@ sudo pacman -Syu
 
 # Generate the locale that ~/.env exports as LANG. A fresh Arch install only
 # has C/POSIX, which makes perl warn and postgres's initdb (dotup asdf) fail.
+# locale -a spells codesets as "utf8"; /etc/locale.gen as "UTF-8".
 lang="${LANG:-en_AU.UTF-8}"
-lang_norm="$(echo "$lang" | tr '[:upper:]' '[:lower:]' | tr -d '-')"
-if ! locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '-' | grep -Fx "$lang_norm" >/dev/null; then
-  echo "Generating locale $lang..."
-  if ! sudo sed -i "s/^#[[:space:]]*\(${lang//./\\.} \)/\1/" /etc/locale.gen ||
-    ! sudo locale-gen; then
-    echo "Locale $lang failed to generate" >&2
+has_locale() {
+  local want
+  want="$(echo "$1" | tr '[:upper:]' '[:lower:]' | tr -d '-')"
+  locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '-' | grep -Fx "$want" >/dev/null
+}
+if ! has_locale "$lang"; then
+  gen="$lang"
+  case "$(echo "${lang#*.}" | tr '[:upper:]' '[:lower:]' | tr -d '-')" in
+  utf8) gen="${lang%%.*}.UTF-8" ;;
+  esac
+  echo "Generating locale $gen..."
+  if ! sudo sed -i "s/^#[[:space:]]*\(${gen//./\\.} \)/\1/" /etc/locale.gen ||
+    ! sudo locale-gen || ! has_locale "$lang"; then
+    echo "Locale $lang failed to generate (is $gen in /etc/locale.gen?)" >&2
     exit 1
   fi
 fi

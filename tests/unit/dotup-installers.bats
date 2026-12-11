@@ -291,8 +291,9 @@ make_arch_stub_path() {
   # curl fails like `curl -f` on a 404 when CURL_FAIL is set.
   printf '#!/bin/sh\necho "curl $*" >>"$ARCH_LOG"\n[ -z "$CURL_FAIL" ] || exit 22\n' >"$ARCHSTUBS/curl"
   printf '#!/bin/sh\necho "sh $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/sh"
-  # `locale -a` lists $LOCALES (none by default, like a fresh install).
-  printf '#!/bin/sh\n[ -z "$LOCALES" ] || printf "%%s\\n" $LOCALES\n' >"$ARCHSTUBS/locale"
+  # `locale -a` lists $LOCALES, plus $GENERATED once locale-gen has run
+  # (default en_AU.utf8, like a working locale-gen).
+  printf '#!/bin/sh\nprintf "%%s\\n" $LOCALES\nif grep -q "locale-gen" "$ARCH_LOG"; then printf "%%s\\n" ${GENERATED-en_AU.utf8}; fi\n' >"$ARCHSTUBS/locale"
   printf '#!/bin/sh\necho "bash FORCE=$FORCE $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/bash"
   # chmod only the stubs: the symlinked real tools may point into a read-only
   # nix store.
@@ -341,6 +342,20 @@ run_arch() {
   grep -qF 'sudo sed -i s/^#[[:space:]]*\(en_AU\.UTF-8 \)/' "$ARCH_LOG"
   grep -q '/etc/locale\.gen$' "$ARCH_LOG"
   grep -q '^sudo locale-gen$' "$ARCH_LOG"
+}
+
+@test "dotup-arch matches locale.gen's UTF-8 spelling for a utf8 LANG" {
+  make_arch_stub_path
+  LANG=en_AU.utf8 run_arch
+  [ "$status" -eq 0 ]
+  grep -qF 'sudo sed -i s/^#[[:space:]]*\(en_AU\.UTF-8 \)/' "$ARCH_LOG"
+}
+
+@test "dotup-arch fails when locale-gen does not produce LANG" {
+  make_arch_stub_path
+  LANG=xx_XX.UTF-8 GENERATED= run_arch
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Locale xx_XX.UTF-8 failed to generate"* ]]
 }
 
 @test "dotup-arch leaves the locale alone when LANG is already generated" {
