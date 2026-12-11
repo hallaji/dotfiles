@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+
+# ████████╗███╗   ███╗██╗   ██╗██╗  ██╗
+# ╚══██╔══╝████╗ ████║██║   ██║╚██╗██╔╝
+#    ██║   ██╔████╔██║██║   ██║ ╚███╔╝
+#    ██║   ██║╚██╔╝██║██║   ██║ ██╔██╗
+#    ██║   ██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗
+#    ╚═╝   ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝
+
+# Kill the tmux server and delete the saved sessions in $TMUX_RESURRECT_DIR,
+# so the next tmux starts empty. Bound to prefix + X in .tmux.conf.
+#
+# Usage: tmux-reset [-y]   (-y skips the confirmation prompt)
+
+set -euo pipefail
+
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "-y" ]; }; then
+  echo "usage: tmux-reset [-y]" >&2
+  exit 2
+fi
+
+dir="${TMUX_RESURRECT_DIR:?TMUX_RESURRECT_DIR is not set}"
+
+if [ "${1:-}" != "-y" ]; then
+  printf 'Delete saved tmux sessions and kill the tmux server? [y/N] '
+  read -r answer
+  [[ "$answer" =~ ^[yY] ]] || exit 1
+fi
+
+# Run from prefix + X, this is a tmux job: keep going when the server dies.
+trap '' HUP TERM PIPE
+if [ -n "${TMUX:-}" ]; then exec >/dev/null 2>&1; fi
+
+tmux kill-server 2>/dev/null || true
+sleep 1 # let an autosave already running finish before deleting
+# Only what tmux-resurrect writes, so a wrong TMUX_RESURRECT_DIR deletes nothing else.
+rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz"
+echo "Cleared $dir"
