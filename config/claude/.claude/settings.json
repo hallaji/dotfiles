@@ -1,4 +1,8 @@
 {
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "deny": [
       "Bash(gh pr merge*)",
@@ -6,10 +10,6 @@
       "Bash(gh api*/merge*)",
       "Bash(gh api*/pulls/*/merge*)"
     ]
-  },
-  "attribution": {
-    "commit": "",
-    "pr": ""
   },
   "statusLine": {
     "type": "command",
@@ -30,6 +30,7 @@
       }
     }
   },
+  "outputStyle": "Concise",
   "sandbox": {
     "enabled": false
   },
@@ -42,5 +43,5 @@
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
   "voiceEnabled": true,
-  "outputStyle": "Concise"
+  "tui": "fullscreen"
 }
