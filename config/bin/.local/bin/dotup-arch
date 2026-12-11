@@ -61,7 +61,6 @@ sudo pacman -S --needed \
   alacritty \
   aria2 \
   base-devel \
-  cmake \
   coreutils \
   cowsay \
   curl \
@@ -93,12 +92,9 @@ sudo pacman -S --needed \
   openssh \
   pam-u2f \
   pinentry \
-  re2c \
-  rust \
   sequoia-sq \
   stow \
   the_silver_searcher \
-  tidy \
   tk \
   tmux \
   tree-sitter-cli \

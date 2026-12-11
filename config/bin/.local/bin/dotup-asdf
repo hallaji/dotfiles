@@ -14,7 +14,7 @@ if [ "$(uname)" = "Darwin" ] && [[ "$SDKROOT" == /nix/store/* ]]; then
   echo >&2
   echo "!! Refusing to run: SDKROOT points into the nix store ($SDKROOT)." >&2
   echo "   The devbox/nix env overrides the macOS SDK, so source-built plugins" >&2
-  echo "   (python, ruby, postgres, php) can't find system headers like zlib.h." >&2
+  echo "   (python, ruby, postgres) can't find system headers like zlib.h." >&2
   echo "   Run 'dotup asdf' from a plain shell outside the devbox env." >&2
   exit 1
 fi
@@ -26,7 +26,7 @@ if [ -n "$DEVBOX_PROJECT_ROOT" ] && [[ "$DEVBOX_PROJECT_ROOT" != */devbox/global
   echo >&2
   echo "!! Refusing to run: inside the devbox env of $DEVBOX_PROJECT_ROOT." >&2
   echo "   Its nix toolchain hides system headers from source-built plugins" >&2
-  echo "   (python, ruby, postgres, php, redis). Run 'dotup asdf' from a plain" >&2
+  echo "   (python, ruby, postgres). Run 'dotup asdf' from a plain" >&2
   echo "   shell outside that project, e.g. after 'cd ~'." >&2
   exit 1
 fi
@@ -46,11 +46,9 @@ ASDF_PLUGINS=(
   maven     # https://github.com/Proemion/asdf-maven
   mysql     # https://github.com/iroddis/asdf-mysql
   nodejs    # https://github.com/asdf-vm/asdf-nodejs
-  php       # https://github.com/asdf-community/asdf-php
   pnpm      # https://github.com/jonathanmorley/asdf-pnpm
   postgres  # https://github.com/smashedtoatoms/asdf-postgres
   python    # https://github.com/asdf-community/asdf-python
-  redis     # https://github.com/smashedtoatoms/asdf-redis
   ruby      # https://github.com/asdf-vm/asdf-ruby
   terraform # https://github.com/asdf-community/asdf-hashicorp
 )
@@ -98,21 +96,12 @@ for item in "${ASDF_PLUGINS[@]}"; do
   echo "Installing $item $version..."
   # Run the install in a subshell so any env tweaks stay scoped to it.
   if (
-    # macOS-only shim: php builds from source and needs brew's bison/re2c
-    # ahead of the stale system ones; on Linux the distro packages suffice.
-    if [ "$item" = php ] && command -v brew &>/dev/null; then
-      for dep in bison re2c; do
-        prefix="$(brew --prefix "$dep" 2>/dev/null)" || continue
-        [ -d "$prefix/bin" ] && PATH="$prefix/bin:$PATH"
-      done
-    fi
-
-    # macOS-only shim: postgres (>=16) and php (intl) link against ICU, but
+    # macOS-only shim: postgres (>=16) links against ICU, but
     # brew's icu4c is keg-only — hidden from default compiler and pkg-config
     # search paths — so point this build at the keg. On Linux the distro's
     # system-wide ICU is found without help.
     case "$item" in
-    postgres | php)
+    postgres)
       if command -v brew &>/dev/null; then
         icu="$(brew --prefix icu4c 2>/dev/null)"
         if [ -d "$icu" ]; then

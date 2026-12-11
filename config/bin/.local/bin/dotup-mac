@@ -25,7 +25,6 @@ brew install \
   aws-cdk \
   awscli \
   bat \
-  bison \
   codex \
   copilot-cli \
   coreutils \
@@ -75,7 +74,6 @@ brew install \
   pinentry-mac \
   poetry \
   python \
-  re2c \
   ripgrep \
   ruby \
   sequoia-sq \

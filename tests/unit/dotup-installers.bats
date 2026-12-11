@@ -245,7 +245,7 @@ case "$1 $2" in
   "set --home")  echo "set $3 $4" >>"$ASDF_LOG" ;;
 esac
 ASDF
-  # brew that fails --prefix: keeps the php shim from reaching the real brew
+  # brew that fails --prefix: keeps the postgres ICU shim from reaching the real brew
   printf '#!/bin/sh\nexit 1\n' >"$stub/brew"
   chmod +x "$stub/asdf" "$stub/brew"
 
@@ -261,6 +261,8 @@ ASDF
       return 1
     }
   done
+  # php and redis are no longer managed
+  run ! grep -E '^add (php|redis)$' "$ASDF_LOG"
 
   # the special cases pin the newest *stable* release, not the last line
   grep -q '^install java openjdk-26.0.1$' "$ASDF_LOG"
