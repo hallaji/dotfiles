@@ -19,9 +19,9 @@
 # └─┘└─┘┴─┘└─┘┴└─└─┘
 
 [general]
-# Palette, rendered from colors.toml.template by render-templates. Kept in a
-# separate file so it can be regenerated on its own.
-import = ["colors.toml"]
+# Palette and font size, rendered from colors.toml.template and
+# font.toml.template by render-templates. The font size differs per OS.
+import = ["colors.toml", "font.toml"]
 
 # ┌─┐┬ ┬┌─┐┬  ┬
 # └─┐├─┤├┤ │  │
@@ -34,9 +34,6 @@ args = ["-l", "-i", "-c", "tmux attach || tmux new-session"]
 # ┌─┐┌─┐┌┐┌┌┬┐
 # ├┤ │ ││││ │
 # └  └─┘┘└┘ ┴
-
-[font]
-size = 16
 
 [font.normal]
 family = "JetBrainsMono Nerd Font"

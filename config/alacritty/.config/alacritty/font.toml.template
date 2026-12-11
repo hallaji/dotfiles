@@ -1,0 +1,3 @@
+# Rendered by render-templates. TERMINAL_FONT_SIZE is set per OS in ~/.env.
+[font]
+size = ${TERMINAL_FONT_SIZE}
