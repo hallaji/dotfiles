@@ -85,24 +85,20 @@ assert_cleared() {
   assert_cleared "$HOME/backups/box"
 }
 
-@test "tmux-reset reads @resurrect-dir from the tmux config when no server runs" {
-  mkdir -p "$HOME/custom"
-  touch "$HOME/custom/tmux_resurrect_x.txt"
-  echo "set -g @resurrect-dir '~/custom'" >"$HOME/.tmux.conf"
-  NO_SERVER=1 run bash "$SCRIPT" -y
+@test "tmux-reset uses TMUX_RESURRECT_DIR when no server runs" {
+  mkdir -p "$HOME/custom" "$LEGACY"
+  touch "$HOME/custom/tmux_resurrect_x.txt" "$LEGACY/tmux_resurrect_x.txt"
+  TMUX_RESURRECT_DIR="$HOME/custom" NO_SERVER=1 run bash "$SCRIPT" -y
   [ "$status" -eq 0 ]
   assert_cleared "$HOME/custom"
+  [ -e "$LEGACY/tmux_resurrect_x.txt" ]
   [ -L "$XDG/last" ]
 }
 
-@test "tmux-reset clears the @resurrect-dir pinned in the repo's .tmux.conf" {
-  mkdir -p "$LEGACY"
-  touch "$LEGACY/tmux_resurrect_20260101T000000.txt"
-  cp "$BATS_TEST_DIRNAME/../../config/tmux/.tmux.conf" "$HOME/.tmux.conf"
-  NO_SERVER=1 run bash "$SCRIPT" -y
-  [ "$status" -eq 0 ]
-  assert_cleared "$XDG_DATA_HOME/tmux/resurrect"
-  [ -e "$LEGACY/tmux_resurrect_20260101T000000.txt" ]
+@test ".tmux.conf takes @resurrect-dir from TMUX_RESURRECT_DIR, which ~/.env sets" {
+  root="$BATS_TEST_DIRNAME/../.."
+  grep -qx 'set -g @resurrect-dir "$TMUX_RESURRECT_DIR"' "$root/config/tmux/.tmux.conf"
+  grep -q '^export TMUX_RESURRECT_DIR=' "$root/config/env/.env"
 }
 
 @test "tmux-reset clears a snapshot dir that is a symlink, keeping its target" {

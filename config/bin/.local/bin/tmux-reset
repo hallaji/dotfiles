@@ -39,20 +39,15 @@ expand_path() {
   printf '%s\n' "$path"
 }
 
-# The @resurrect-dir option: asked from the running server, or read from the
-# tmux config when no server is up.
+# The @resurrect-dir option: asked from the running server, or taken from
+# TMUX_RESURRECT_DIR in ~/.env, which .tmux.conf sets it from.
 configured_dir() {
-  local value conf
+  local value
   if value="$(tmux show-options -gqv @resurrect-dir 2>/dev/null)"; then
     printf '%s\n' "$value"
     return
   fi
-  for conf in "$HOME/.tmux.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf"; do
-    [ -f "$conf" ] || continue
-    sed -En "s/^[[:space:]]*set(-option)?[[:space:]]+-g[[:space:]]+@resurrect-dir[[:space:]]+//p" "$conf" |
-      tail -n 1 | sed -E "s/^['\"]//; s/['\"][[:space:]]*\$//"
-    return
-  done
+  printf '%s\n' "${TMUX_RESURRECT_DIR:-}"
 }
 
 # The dir tmux-resurrect saves to, resolved the same way it does: the
