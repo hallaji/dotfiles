@@ -185,19 +185,19 @@ change_gcloud_config() {
 # └─┐└┬┘└─┐ │ ├┤ │││
 # └─┘ ┴ └─┘ ┴ └─┘┴ ┴
 
-# Toggle SketchyBar and match the aerospace top gap (46 shown / 20 hidden), then reload
+# Toggle SketchyBar and match the aerospace top gap (36 shown, the bar's height / 0 hidden), then reload
 toggle_sketchybar() {
   local config_file="$DOTFILES_HOME/config/aerospace/.aerospace.toml"
 
   if sketchybar --query bar | grep -q '"hidden": "off"'; then
     echo "Turning off SketchyBar…"
     sketchybar --bar hidden=on
-    sed -i '' 's/outer\.top[[:space:]]*=[[:space:]]*.*/outer.top = 20/' "$config_file"
+    sed -i '' 's/outer\.top[[:space:]]*=[[:space:]]*.*/outer.top = 0/' "$config_file"
     aerospace reload-config
   else
     echo "Turning on SketchyBar…"
     sketchybar --bar hidden=off
-    sed -i '' 's/outer\.top[[:space:]]*=[[:space:]]*.*/outer.top = 46/' "$config_file"
+    sed -i '' 's/outer\.top[[:space:]]*=[[:space:]]*.*/outer.top = 36/' "$config_file"
     aerospace reload-config
   fi
 }

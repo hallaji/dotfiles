@@ -32,14 +32,16 @@ key-mapping.preset = "qwerty"               # qwerty|dvorak
 # config-version 2 no longer infers these from the workspace keybindings.
 persistent-workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
 
-# Note: `outer.top` is updated through an alias that toggles SketchyBar.
+# No outer gaps, so tiled windows reach the screen edges like on Linux; the top
+# gap only clears SketchyBar (its height) and is updated through an alias that
+# toggles SketchyBar.
 [gaps]
 inner.horizontal = 24
 inner.vertical = 24
-outer.left = 20
-outer.bottom = 20
-outer.top = 46
-outer.right = 20
+outer.left = 0
+outer.bottom = 0
+outer.top = 36
+outer.right = 0
 
 [exec]
 inherit-env-vars = true
