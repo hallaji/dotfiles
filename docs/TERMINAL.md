@@ -213,7 +213,7 @@ or the `goto_tab` default is left in place.
 
 | Alacritty                         | Ghostty                                   |
 | --------------------------------- | ----------------------------------------- |
-| `[font]` family / size            | `font-family` / `font-size`               |
+| `[font]` family / size            | `font-family` / `font-size` (per OS)      |
 | `font.offset.y = 12`              | `adjust-cell-height = 12` ≈               |
 | `window.dimensions` 120×26        | `window-width` / `window-height`          |
 | `window.padding` 15/5             | `window-padding-x` / `window-padding-y` ≈ |
@@ -244,6 +244,14 @@ template flow ([ARCHITECTURE.md](ARCHITECTURE.md)): Alacritty renders
 `colors` (loaded via `config-file`). Both use the same `PALETTE_*` vars, so
 edit hexes **only** in `config/env/.env`, then re-render with
 `render-templates`.
+
+### Font size
+
+The font size is per OS, because Linux turns points into pixels at 96 DPI where
+macOS uses 72, so the same number looks a third larger on Linux.
+`TERMINAL_FONT_SIZE` in `config/env/.env` is 16 on macOS and 13 on Linux, and
+each terminal loads it from a rendered file: Alacritty `font.toml.template` →
+`font.toml`, Ghostty `font.template` → `font`.
 
 ---
 

@@ -13,12 +13,14 @@
 TEMPLATE_FILES=(
   ~/.bundle/config.template
   ~/.config/alacritty/colors.toml.template
+  ~/.config/alacritty/font.toml.template
   ~/.config/alfred/catamaran.alfredappearance.template
   ~/.config/bat/themes/Catamaran.tmTheme.template
   ~/.config/borders/colors.sh.template:hex
   ~/.config/gh-dash/config.yml.template
   ~/.config/herdr/config.toml.template
   ~/.config/ghostty/colors.template
+  ~/.config/ghostty/font.template
   ~/.config/lazygit/config.yml.template
   ~/.config/process-compose/theme.yaml.template
   ~/.config/sketchybar/colors.sh.template:hex

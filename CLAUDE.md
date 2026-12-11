@@ -155,7 +155,8 @@ only in the playbooks:
   `config/alacritty/.config/alacritty/alacritty.toml`, and Ghostty, from
   `config/ghostty/.config/ghostty/config`). Each terminal keeps its whole
   config in that one file, with only the color palette split out into a
-  separate rendered-from-template file (`colors.toml` / `colors`). The
+  separate rendered-from-template file (`colors.toml` / `colors`), and the
+  per-OS font size in another (`font.toml` / `font`). The
   keybindings are identical across both, so the doc lists them once; a
   per-terminal section covers Ghostty's translation rules, deliberate
   differences, and behavior parity. `alacritty.toml` is the binding source of
