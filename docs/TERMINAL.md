@@ -4,8 +4,10 @@ A cheat-sheet for the terminal emulators in this repo. Every binding below is
 taken from the actual configs, with terminal defaults marked _(default)_.
 
 All terminals launch [tmux](TMUX.md) directly at startup
-(`zsh -l -i -c "tmux attach || tmux new-session"`, so a reopened terminal
-reattaches to the existing session instead of spawning a new one) and bind
+(`tmux has-session && exec tmux attach || exec tmux new-session` under
+`zsh -l -i -c`, so a reopened terminal reattaches to the existing session
+instead of spawning a new one, and a killed server, e.g. by `tmux-reset`, closes
+the window rather than starting a new server mid-reset) and bind
 almost every `⌘` chord to a tmux prefix sequence. **The keybindings
 are identical across every terminal here**, so the tables below apply to all.
 

@@ -192,7 +192,8 @@ last snapshot when the server starts (`@continuum-restore` is on), so quitting
 the terminal and opening it again brings your sessions back. The terminal
 launches tmux on open, so there's no `@continuum-boot`.
 Snapshots live in `$TMUX_RESURRECT_DIR` (`~/.local/share/tmux/resurrect`,
-set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`.
+set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`. Snapshots in
+the old `~/.tmux/resurrect` default are moved there once on first start.
 
 To start over instead, `⌃b X` (`⌘⌥s` in the terminal; asks to confirm) or `tmux-reset` from any shell
 deletes every saved snapshot and kills the tmux server, so the next tmux comes

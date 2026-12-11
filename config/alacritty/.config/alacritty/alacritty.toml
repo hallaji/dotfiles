@@ -29,7 +29,7 @@ import = ["colors.toml", "font.toml"]
 
 [terminal.shell]
 program = "/bin/zsh"
-args = ["-l", "-i", "-c", "tmux attach || tmux new-session"]
+args = ["-l", "-i", "-c", "tmux has-session 2>/dev/null && exec tmux attach || exec tmux new-session"]
 
 # ┌─┐┌─┐┌┐┌┌┬┐
 # ├┤ │ ││││ │

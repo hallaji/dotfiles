@@ -24,7 +24,7 @@ config-file = ?font
 # └─┐├─┤├┤ │  │
 # └─┘┴ ┴└─┘┴─┘┴─┘
 
-command = /bin/zsh -l -i -c "tmux attach || tmux new-session"
+command = /bin/zsh -l -i -c "tmux has-session 2>/dev/null && exec tmux attach || exec tmux new-session"
 
 # ┌─┐┌─┐┌┐┌┌┬┐
 # ├┤ │ ││││ │
