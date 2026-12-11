@@ -42,8 +42,17 @@ fi
 
 # Hey CLI
 # https://github.com/basecamp/hey-cli
-if type hey &>/dev/null; then
-  hey upgrade
+# The HEY desktop app's snap (dotup-arch) also puts a `hey` on PATH, and
+# running it opens the app, so only a `hey` outside /snap/bin is the CLI.
+hey_cli=""
+while read -r p; do
+  [[ "$p" == */snap/bin/* ]] || {
+    hey_cli="$p"
+    break
+  }
+done < <(type -ap hey)
+if [ -n "$hey_cli" ]; then
+  "$hey_cli" upgrade
 else
   curl -fsSL https://hey.com/install-cli | bash
 fi

@@ -102,6 +102,19 @@ make_tools_stub_path() {
   [ ! -s "$CURL_LOG" ]
 }
 
+@test "dotup-tools installs the hey CLI instead of launching the HEY snap" {
+  make_tools_stub_path
+  # the HEY desktop app's snap: running it would open the app
+  mkdir -p "$BATS_TEST_TMPDIR/snap/bin"
+  printf '#!/bin/sh\necho "snap-hey $*" >>"$TOOLS_LOG"\n' >"$BATS_TEST_TMPDIR/snap/bin/hey"
+  chmod +x "$BATS_TEST_TMPDIR/snap/bin/hey"
+
+  run env PATH="$TOOLSTUBS:$BATS_TEST_TMPDIR/snap/bin" bash "$BIN/dotup-tools"
+  [ "$status" -eq 0 ]
+  run ! grep -q '^snap-hey' "$TOOLS_LOG"
+  grep -qF 'hey.com/install-cli' "$CURL_LOG"
+}
+
 @test "dotup-tools installs or updates the Vercel CLI through npm" {
   make_tools_stub_path
   printf '#!/bin/sh\necho "npm $*" >>"$TOOLS_LOG"\n' >"$TOOLSTUBS/npm"
