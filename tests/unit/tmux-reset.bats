@@ -47,6 +47,14 @@ assert_cleared() {
   grep -qx "snapshots-present-at-kill" "$LOG"
 }
 
+@test "tmux-reset still clears when run inside tmux and its output goes away" {
+  # Inside tmux the pane or job pipe closes with the server; `| true` closes
+  # the pipe before the script writes its progress.
+  run bash -c 'TMUX=/tmp/sock,1,0 bash "$1" -y | true' _ "$SCRIPT"
+  assert_cleared "$LEGACY"
+  assert_cleared "$XDG"
+}
+
 @test "tmux-reset leaves files tmux-resurrect did not write" {
   mkdir -p "$HOME/backups"
   touch "$HOME/backups/tmux_resurrect_x.txt" "$HOME/backups/documents.tar"

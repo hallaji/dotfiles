@@ -27,8 +27,8 @@ case "${1:-}" in
 esac
 
 # Survive the server going down: when run from the prefix + X binding this is a
-# tmux job, which the dying server signals.
-trap '' HUP TERM
+# tmux job, which the dying server signals, and its output pipe closes.
+trap '' HUP TERM PIPE
 
 # Expand a path the way tmux-resurrect does: a leading ~, $HOME and $HOSTNAME.
 expand_path() {
@@ -74,6 +74,12 @@ if ! $yes; then
     exit 1
     ;;
   esac
+fi
+
+# Inside tmux (a pane, or the prefix + X job) the terminal or output pipe dies
+# with the server, and a later write would abort the cleanup: go quiet first.
+if [ -n "${TMUX:-}" ]; then
+  exec >/dev/null 2>&1
 fi
 
 # Kill the server first, so continuum can't autosave into a cleared dir, and
