@@ -391,3 +391,30 @@ run_arch() {
   [[ "$output" != *"Refusing to run"* ]]
   grep -q '^asdf plugin' "$BATS_TEST_TMPDIR/asdf.log"
 }
+
+# Recording stubs for everything dotup-vim calls.
+make_vim_stub_path() {
+  VIMSTUBS="$BATS_TEST_TMPDIR/vimstubs"
+  mkdir -p "$VIMSTUBS"
+  export VIM_LOG="$BATS_TEST_TMPDIR/vim.log"
+  : >"$VIM_LOG"
+  for t in npm gem nvim vim; do
+    printf '#!/bin/sh\necho "%s $*" >>"$VIM_LOG"\n' "$t" >"$VIMSTUBS/$t"
+    chmod +x "$VIMSTUBS/$t"
+  done
+}
+
+@test "dotup-vim refuses to run inside a devbox project env" {
+  make_vim_stub_path
+  run env DEVBOX_PROJECT_ROOT="$HOME/.dotfiles" PATH="$VIMSTUBS:$PATH" bash "$BIN/dotup-vim"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Refusing to run"* ]]
+  [ ! -s "$VIM_LOG" ]
+}
+
+@test "dotup-vim runs under the devbox global env" {
+  make_vim_stub_path
+  run env DEVBOX_PROJECT_ROOT="$HOME/.local/share/devbox/global/default" PATH="$VIMSTUBS:$PATH" bash "$BIN/dotup-vim"
+  [ "$status" -eq 0 ]
+  grep -q '^gem install neovim$' "$VIM_LOG"
+}
