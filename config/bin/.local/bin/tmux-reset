@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+
+# ████████╗███╗   ███╗██╗   ██╗██╗  ██╗
+# ╚══██╔══╝████╗ ████║██║   ██║╚██╗██╔╝
+#    ██║   ██╔████╔██║██║   ██║ ╚███╔╝
+#    ██║   ██║╚██╔╝██║██║   ██║ ██╔██╗
+#    ██║   ██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗
+#    ╚═╝   ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝
+
+# Wipe the tmux-resurrect snapshots and kill the tmux server, so the next tmux
+# starts empty instead of tmux-continuum restoring the last saved environment.
+# The server has to go too: left running, continuum's autosave would write the
+# current sessions straight back. Bound to prefix + X in .tmux.conf.
+#
+# Usage: tmux-reset [-y]   (-y skips the confirmation prompt)
+
+set -euo pipefail
+
+yes=false
+case "${1:-}" in
+-y | --yes) yes=true ;;
+"") ;;
+*)
+  echo "usage: tmux-reset [-y]" >&2
+  exit 2
+  ;;
+esac
+
+# Every place tmux-resurrect may keep snapshots: the configured @resurrect-dir
+# (when a server is running to ask), its legacy ~/.tmux/resurrect default and
+# its XDG default.
+dirs=()
+configured="$(tmux show-options -gqv @resurrect-dir 2>/dev/null || true)"
+if [ -n "$configured" ]; then
+  configured="${configured/#\~/$HOME}"
+  configured="${configured//\$HOME/$HOME}"
+  dirs+=("$configured")
+fi
+dirs+=("$HOME/.tmux/resurrect" "${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect")
+
+if ! $yes; then
+  printf 'Delete saved tmux sessions and kill the tmux server? [y/N] '
+  read -r answer
+  case "$answer" in
+  [yY] | [yY][eE][sS]) ;;
+  *)
+    echo "Aborted."
+    exit 1
+    ;;
+  esac
+fi
+
+for dir in "${dirs[@]}"; do
+  [ -d "$dir" ] || continue
+  find "$dir" -mindepth 1 -delete
+  echo "Cleared $dir"
+done
+
+if tmux kill-server 2>/dev/null; then
+  echo "Killed the tmux server."
+fi

@@ -59,6 +59,7 @@ flowchart TD
 
     prefix --> plug["Plugins<br/>I U"]:::plug
     plug --> plug1["save / restore<br/>S R"]:::plug
+    plug1 --> plug3["wipe saves<br/>X"]:::plug
     plug --> plug2["open URLs<br/>u"]:::plug
 
     prefix --> cfg["Reload config<br/>⌃r"]:::cfg
@@ -184,11 +185,17 @@ fresh-machine safety net in `.tmux.conf` installs them on first launch.
 | `⌃b ⌥u` _(default)_ | Uninstall plugins removed from the list  |
 | `⌃b S`              | Save the environment (tmux-resurrect)    |
 | `⌃b R`              | Restore the environment (tmux-resurrect) |
+| `⌃b X`              | Wipe saved sessions and kill the server  |
 
-tmux-continuum autosaves the environment every 15 minutes but does not
-restore it on start (`@continuum-restore` is off), so a new server comes up
-empty and `⌃b R` brings the last snapshot back on demand. The terminal
+tmux-continuum autosaves the environment every 15 minutes and restores the
+last snapshot when the server starts (`@continuum-restore` is on), so quitting
+the terminal and opening it again brings your sessions back. The terminal
 launches tmux on open, so there's no `@continuum-boot`.
+
+To start over instead, `⌃b X` (asks to confirm) or `tmux-reset` from any shell
+deletes every saved snapshot and kills the tmux server, so the next tmux comes
+up empty. The server has to go too, otherwise the next autosave would write the
+running sessions straight back. `tmux-reset -y` skips the prompt.
 vim-tmux-navigator, tmux-yank, tmux-open and tmux-urlview provide the
 navigation, clipboard, open and URL keys listed in the sections above.
 
