@@ -96,8 +96,9 @@ legacy and is not started.
 
 **Validation.** `dotup doctor` closes the loop, validating what provisioning
 produced — `symlinks`, rendered `templates`, and running `daemons` — plus
-`env`, `personal-env`, `tools`, and `profile`. The binary is built on demand
-from
+`env`, `personal-env`, `tools`, and `profile`. `symlinks` and `templates`
+skip the other OS's packages (the README's Mac-specific and Linux-specific stow
+lines). The binary is built on demand from
 `tools/doctor/*.go` by a wrapper (cached per machine), with Go pinned by devbox.
 
 Two details left off the diagram for legibility:

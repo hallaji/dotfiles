@@ -6,8 +6,38 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
+
+// osOnlyPackages maps each stow package that belongs to a single OS to the
+// runtime.GOOS it is stowed on. The symlinks and templates checks skip a
+// package on every other OS. README.md's "Mac-specific" and "Linux-specific"
+// stow lines must list the same packages (TestOSOnlyPackagesMatchReadme).
+var osOnlyPackages = map[string]string{
+	"aerospace":  "darwin",
+	"alfred":     "darwin",
+	"borders":    "darwin",
+	"sketchybar": "darwin",
+	"skhd":       "darwin",
+	"yabai":      "darwin",
+	"hyprland":   "linux",
+}
+
+// skipPackage reports whether the package at pkg is for an OS other than goos.
+func skipPackage(pkg, goos string) bool {
+	want, ok := osOnlyPackages[filepath.Base(pkg)]
+	return ok && want != goos
+}
+
+// skippedNote returns the suffix that tells the user how many packages were
+// left out for being another OS's, or "" when none were.
+func skippedNote(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf(" (%d other-OS package(s) skipped)", n)
+}
 
 // SymlinksCheck verifies that every stow-managed file in config/ has a
 // corresponding symlink under $HOME pointing back into this repo.
@@ -18,7 +48,7 @@ func (c *SymlinksCheck) Run(repoRoot string) Result {
 	home, _ := os.UserHomeDir()
 	globalIgnore := filepath.Join(repoRoot, stowDir, "gnustow", ".stow-global-ignore")
 
-	var ok, bad, blocked int
+	var ok, bad, blocked, skipped int
 	var details []string
 
 	pkgs, err := filepath.Glob(filepath.Join(repoRoot, stowDir, "*"))
@@ -29,6 +59,10 @@ func (c *SymlinksCheck) Run(repoRoot string) Result {
 	for _, pkg := range pkgs {
 		fi, err := os.Stat(pkg)
 		if err != nil || !fi.IsDir() {
+			continue
+		}
+		if skipPackage(pkg, runtime.GOOS) {
+			skipped++
 			continue
 		}
 		localIgnore := filepath.Join(pkg, ".stow-local-ignore")
@@ -88,13 +122,14 @@ func (c *SymlinksCheck) Run(repoRoot string) Result {
 		if blocked > 0 {
 			msg += fmt.Sprintf(", %d blocked", blocked)
 		}
+		msg += skippedNote(skipped)
 		status := Fail
 		if bad == 0 {
 			status = Warn
 		}
 		return Result{Check: "symlinks", Status: status, Message: msg, Details: details}
 	default:
-		return Result{Check: "symlinks", Status: Pass, Message: fmt.Sprintf("%d/%d linked correctly", ok, total)}
+		return Result{Check: "symlinks", Status: Pass, Message: fmt.Sprintf("%d/%d linked correctly", ok, total) + skippedNote(skipped)}
 	}
 }
 
