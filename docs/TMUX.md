@@ -194,7 +194,7 @@ launches tmux on open, so there's no `@continuum-boot`.
 Snapshots live in `$TMUX_RESURRECT_DIR` (`~/.local/share/tmux/resurrect`,
 set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`.
 
-To start over instead, `⌃b X` (asks to confirm) or `tmux-reset` from any shell
+To start over instead, `⌃b X` (`⌘⌥s` in the terminal; asks to confirm) or `tmux-reset` from any shell
 deletes every saved snapshot and kills the tmux server, so the next tmux comes
 up empty. The server has to go too, otherwise the next autosave would write the
 running sessions straight back. `tmux-reset -y` skips the prompt.

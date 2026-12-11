@@ -146,6 +146,7 @@ The full clipboard flow across tmux/zsh and the terminals is in
 | `⌘u`  | `⌃b u`  | Grab and open a URL (tmux-urlview)       |
 | `⌘s`  | `⌃b S`  | Save the environment (tmux-resurrect)    |
 | `⌘⇧s` | `⌃b R`  | Restore the environment (tmux-resurrect) |
+| `⌘⌥s` | `⌃b X`  | Wipe saved sessions and kill the server  |
 | `⌘⌥r` | `⌃b ⌃r` | Reload the tmux config                   |
 
 ---

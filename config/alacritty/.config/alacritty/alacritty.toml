@@ -362,6 +362,11 @@ chars = "\u0002R"
 key = "S"
 mods = "Command|Shift"
 
+[[keyboard.bindings]] # Wipe saved sessions and kill the server `⌃b` + `X`
+chars = "\u0002X"
+key = "S"
+mods = "Command|Alt"
+
 [[keyboard.bindings]] # Reload tmux config `⌃b` + `⌃r`
 chars = "\u0002\u0012"
 key = "R"

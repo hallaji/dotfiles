@@ -168,5 +168,7 @@ keybind = cmd+u=text:\x02u
 keybind = cmd+s=text:\x02S
 # Restore environment `⌃b` + `R`
 keybind = cmd+shift+s=text:\x02R
+# Wipe saved sessions and kill the server `⌃b` + `X`
+keybind = cmd+alt+s=text:\x02X
 # Reload tmux config `⌃b` + `⌃r`
 keybind = cmd+alt+r=text:\x02\x12
