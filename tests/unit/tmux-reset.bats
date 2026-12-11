@@ -126,6 +126,30 @@ assert_cleared() {
   grep -qx "kill-server" "$LOG"
 }
 
+@test "tmux-reset waits for an in-flight background save before clearing" {
+  # A save still running after the kill writes a snapshot 2s later; the stub
+  # pgrep reports it running until it has finished.
+  marker="$BATS_TEST_TMPDIR/saving"
+  touch "$marker"
+  printf '#!/bin/sh\n[ -e "%s" ]\n' "$marker" >"$STUB/pgrep"
+  chmod +x "$STUB/pgrep"
+  (
+    sleep 2
+    touch "$XDG/tmux_resurrect_late.txt"
+    rm -f "$marker"
+  ) &
+  run bash "$SCRIPT" -y
+  wait
+  [ "$status" -eq 0 ]
+  assert_cleared "$XDG"
+}
+
+@test "tmux-reset rejects an unknown argument even after -y" {
+  run bash "$SCRIPT" -y --nope
+  [ "$status" -eq 2 ]
+  [ -L "$XDG/last" ]
+}
+
 @test "tmux-reset rejects unknown arguments" {
   run bash "$SCRIPT" --nope
   [ "$status" -eq 2 ]

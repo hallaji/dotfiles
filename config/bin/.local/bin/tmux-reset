@@ -17,14 +17,15 @@
 set -euo pipefail
 
 yes=false
-case "${1:-}" in
--y | --yes) yes=true ;;
-"") ;;
-*)
-  echo "usage: tmux-reset [-y]" >&2
-  exit 2
-  ;;
-esac
+for arg in "$@"; do
+  case "$arg" in
+  -y | --yes) yes=true ;;
+  *)
+    echo "usage: tmux-reset [-y]" >&2
+    exit 2
+    ;;
+  esac
+done
 
 # Survive the server going down: when run from the prefix + X binding this is a
 # tmux job, which the dying server signals, and its output pipe closes.
@@ -80,11 +81,16 @@ if [ -n "${TMUX:-}" ]; then
   exec >/dev/null 2>&1
 fi
 
-# Kill the server first, so continuum can't autosave into a cleared dir, and
-# give a background save already in flight a moment to finish before clearing.
+# Kill the server first, so continuum can't start another autosave into a
+# cleared dir. Continuum runs tmux-resurrect's save.sh in the background, so
+# wait (up to 15s) for any save already in flight to finish before clearing.
 if tmux kill-server 2>/dev/null; then
   echo "Killed the tmux server."
-  sleep 1
+  sleep 0.5
+  for _ in $(seq 30); do
+    pgrep -f 'tmux-resurrect/scripts/save.sh' >/dev/null 2>&1 || break
+    sleep 0.5
+  done
 fi
 
 # Delete only what tmux-resurrect writes, never anything else that shares a
