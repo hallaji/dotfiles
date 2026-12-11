@@ -91,10 +91,12 @@ fi
 
 # Delete only what tmux-resurrect writes, never anything else that shares a
 # configured dir: snapshots, the `last` link, the pane-contents archive and
-# its save/restore working dirs.
+# its save/ and restore/ pane_contents working dirs (their parents only if
+# left empty).
 for dir in "${dirs[@]}"; do
   [ -d "$dir" ] || continue
   rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz" \
-    "$dir/save" "$dir/restore"
+    "$dir/save/pane_contents" "$dir/restore/pane_contents"
+  rmdir "$dir/save" "$dir/restore" 2>/dev/null || true
   echo "Cleared $dir"
 done

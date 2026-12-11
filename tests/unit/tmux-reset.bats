@@ -57,11 +57,16 @@ assert_cleared() {
 
 @test "tmux-reset leaves files tmux-resurrect did not write" {
   mkdir -p "$HOME/backups"
+  mkdir -p "$HOME/backups/save/pane_contents" "$HOME/backups/restore/pane_contents"
   touch "$HOME/backups/tmux_resurrect_x.txt" "$HOME/backups/documents.tar"
+  touch "$HOME/backups/save/pane_contents/pane-%1" "$HOME/backups/save/notes.txt"
   RESURRECT_DIR='~/backups' run bash "$SCRIPT" -y
   [ "$status" -eq 0 ]
   [ ! -e "$HOME/backups/tmux_resurrect_x.txt" ]
+  [ ! -e "$HOME/backups/save/pane_contents" ]
+  [ ! -e "$HOME/backups/restore" ]
   [ -e "$HOME/backups/documents.tar" ]
+  [ -e "$HOME/backups/save/notes.txt" ]
 }
 
 @test "tmux-reset expands \$HOSTNAME in a configured @resurrect-dir" {
