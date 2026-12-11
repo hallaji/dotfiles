@@ -28,12 +28,14 @@ esac
 
 # Every place tmux-resurrect may keep snapshots: the configured @resurrect-dir
 # (when a server is running to ask), its legacy ~/.tmux/resurrect default and
-# its XDG default.
+# its XDG default. The configured path is expanded the way tmux-resurrect does
+# it: a leading ~, $HOME and $HOSTNAME.
 dirs=()
 configured="$(tmux show-options -gqv @resurrect-dir 2>/dev/null || true)"
 if [ -n "$configured" ]; then
   configured="${configured/#\~/$HOME}"
   configured="${configured//\$HOME/$HOME}"
+  configured="${configured//\$HOSTNAME/$(hostname)}"
   dirs+=("$configured")
 fi
 dirs+=("$HOME/.tmux/resurrect" "${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect")
@@ -52,7 +54,9 @@ fi
 
 for dir in "${dirs[@]}"; do
   [ -d "$dir" ] || continue
-  find "$dir" -mindepth 1 -delete
+  # -H: the dir itself may be a symlink (e.g. to backup storage); follow it,
+  # but not the symlinks inside it, such as resurrect's `last`.
+  find -H "$dir" -mindepth 1 -delete
   echo "Cleared $dir"
 done
 

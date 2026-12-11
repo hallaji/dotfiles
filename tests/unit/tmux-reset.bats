@@ -40,6 +40,27 @@ STUBEOF
   [ -z "$(ls -A "$HOME/custom")" ]
 }
 
+@test "tmux-reset expands \$HOSTNAME in a configured @resurrect-dir" {
+  printf '#!/bin/sh\necho box\n' >"$STUB/hostname"
+  chmod +x "$STUB/hostname"
+  mkdir -p "$HOME/backups/box"
+  touch "$HOME/backups/box/snap.txt"
+  RESURRECT_DIR='~/backups/$HOSTNAME' run bash "$SCRIPT" -y
+  [ "$status" -eq 0 ]
+  [ -z "$(ls -A "$HOME/backups/box")" ]
+}
+
+@test "tmux-reset clears a snapshot dir that is a symlink, keeping its target" {
+  rm -rf "$HOME/.tmux/resurrect"
+  mkdir -p "$HOME/storage"
+  touch "$HOME/storage/snap.txt"
+  ln -s "$HOME/storage" "$HOME/.tmux/resurrect"
+  run bash "$SCRIPT" -y
+  [ "$status" -eq 0 ]
+  [ -d "$HOME/storage" ]
+  [ -z "$(ls -A "$HOME/storage")" ]
+}
+
 @test "tmux-reset keeps everything when the prompt is declined" {
   run bash "$SCRIPT" <<<"n"
   [ "$status" -eq 1 ]
