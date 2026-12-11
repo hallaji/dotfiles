@@ -241,8 +241,9 @@ case "$1 $2" in
       gradle) printf '9.0\n9.1-milestone-1\n' ;;
       python) printf '3.13.1\n3.14.0\n3.14.0t\n' ;;
     esac ;;
-  "install "*)   echo "install $2 $3" >>"$ASDF_LOG"
-                 [ -z "$IGNORE_MISSING_DEPS" ] || echo "ignore-deps $2" >>"$ASDF_LOG" ;;
+  "install "*)
+    echo "install $2 $3" >>"$ASDF_LOG"
+    [ -z "$IGNORE_MISSING_DEPS" ] || echo "ignore-deps $2" >>"$ASDF_LOG" ;;
   "set --home")  echo "set $3 $4" >>"$ASDF_LOG" ;;
 esac
 ASDF
