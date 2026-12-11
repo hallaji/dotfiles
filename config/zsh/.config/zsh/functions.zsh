@@ -85,18 +85,21 @@ add_gopath() {
 # │││├┤  │ ││││ │├┬┘├┴┐
 # ┘└┘└─┘ ┴ └┴┘└─┘┴└─┴ ┴
 
-# Show the network each IP family exits through, to check a VPN for leaks: with
-# a VPN up, IPv4 should name the provider and IPv6 the provider or "blocked",
-# never the home ISP. A family with no route (or a firewall drop) reads "blocked".
-vpn_check() {
-  local family org
+# Print the public IP and its network (org) for IPv4 and IPv6. Doubles as a VPN
+# leak test: with a VPN up, neither line should name the home ISP. A family with
+# no route (or a firewall drop) reads "blocked". ipinfo.io answers IPv4 only, so
+# IPv6 goes to v6.ipinfo.io.
+public_ip() {
+  local family host ip org
   for family in 4 6; do
-    if [[ $family == 4 ]]; then
-      org=$(curl -4 -s -m 5 https://ipinfo.io/org 2>/dev/null)
+    [[ $family == 4 ]] && host=ipinfo.io || host=v6.ipinfo.io
+    ip=$(curl -"$family" -s -m 5 "https://$host/ip" 2>/dev/null)
+    if [[ -n $ip ]]; then
+      org=$(curl -"$family" -s -m 5 "https://$host/org" 2>/dev/null)
+      printf 'IPv%s: %s  %s\n' "$family" "$ip" "$org"
     else
-      org=$(curl -6 -s -m 5 https://v6.ipinfo.io/org 2>/dev/null)
+      printf 'IPv%s: blocked\n' "$family"
     fi
-    printf 'IPv%s: %s\n' "$family" "${org:-blocked}"
   done
 }
 
