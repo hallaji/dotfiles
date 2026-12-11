@@ -91,7 +91,8 @@ assert_cleared() {
   TMUX_RESURRECT_DIR="$HOME/custom" NO_SERVER=1 run bash "$SCRIPT" -y
   [ "$status" -eq 0 ]
   assert_cleared "$HOME/custom"
-  [ -e "$LEGACY/tmux_resurrect_x.txt" ]
+  # The old default is cleared too, or .tmux.conf would move it back on start.
+  assert_cleared "$LEGACY"
   [ -L "$XDG/last" ]
 }
 

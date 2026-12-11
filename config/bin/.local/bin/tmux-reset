@@ -97,9 +97,12 @@ fi
 # custom dir: snapshots, the `last` link, the pane-contents archive and
 # its save/ and restore/ pane_contents working dirs (their parents only if
 # left empty).
-if [ -d "$dir" ]; then
-  rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz" \
-    "$dir/save/pane_contents" "$dir/restore/pane_contents"
-  rmdir "$dir/save" "$dir/restore" 2>/dev/null || true
-  echo "Cleared $dir"
-fi
+# Also clear the old ~/.tmux/resurrect default: .tmux.conf moves snapshots
+# from there into an empty snapshot dir on start, which would undo the reset.
+for d in "$dir" "$HOME/.tmux/resurrect"; do
+  [ -d "$d" ] || continue
+  rm -rf "$d"/tmux_resurrect_*.txt "$d/last" "$d/pane_contents.tar.gz" \
+    "$d/save/pane_contents" "$d/restore/pane_contents"
+  rmdir "$d/save" "$d/restore" 2>/dev/null || true
+  echo "Cleared $d"
+done
