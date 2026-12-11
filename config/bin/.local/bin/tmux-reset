@@ -7,110 +7,31 @@
 #    ██║   ██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗
 #    ╚═╝   ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝
 
-# Wipe the tmux-resurrect snapshots and kill the tmux server, so the next tmux
-# starts empty instead of tmux-continuum restoring the last saved environment.
-# The server has to go too: left running, continuum's autosave would write the
-# current sessions straight back. Bound to prefix + X in .tmux.conf.
+# Kill the tmux server and delete the saved sessions in $TMUX_RESURRECT_DIR,
+# so the next tmux starts empty. Bound to prefix + X in .tmux.conf.
 #
 # Usage: tmux-reset [-y]   (-y skips the confirmation prompt)
 
 set -euo pipefail
 
-yes=false
-for arg in "$@"; do
-  case "$arg" in
-  -y | --yes) yes=true ;;
-  *)
-    echo "usage: tmux-reset [-y]" >&2
-    exit 2
-    ;;
-  esac
-done
-
-# Survive the server going down: when run from the prefix + X binding this is a
-# tmux job, which the dying server signals, and its output pipe closes.
-trap '' HUP TERM PIPE
-
-# Expand a path the way tmux-resurrect does: a leading ~, $HOME and $HOSTNAME.
-expand_path() {
-  local path="$1"
-  path="${path/#\~/$HOME}"
-  path="${path//\$HOME/$HOME}"
-  path="${path//\$HOSTNAME/$(hostname)}"
-  printf '%s\n' "$path"
-}
-
-# The @resurrect-dir option: asked from the running server, or taken from
-# TMUX_RESURRECT_DIR in ~/.env, which .tmux.conf sets it from.
-configured_dir() {
-  local value
-  if value="$(tmux show-options -gqv @resurrect-dir 2>/dev/null)"; then
-    printf '%s\n' "$value"
-    return
-  fi
-  printf '%s\n' "${TMUX_RESURRECT_DIR:-}"
-}
-
-# The dir tmux-resurrect saves to, resolved the same way it does: the
-# configured @resurrect-dir, else ~/.tmux/resurrect if it exists, else the XDG
-# data dir.
-dir="$(configured_dir)"
-if [ -n "$dir" ]; then
-  dir="$(expand_path "$dir")"
-elif [ -d "$HOME/.tmux/resurrect" ]; then
-  dir="$HOME/.tmux/resurrect"
-else
-  dir="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "-y" ]; }; then
+  echo "usage: tmux-reset [-y]" >&2
+  exit 2
 fi
 
-if ! $yes; then
+dir="${TMUX_RESURRECT_DIR:?TMUX_RESURRECT_DIR is not set}"
+
+if [ "${1:-}" != "-y" ]; then
   printf 'Delete saved tmux sessions and kill the tmux server? [y/N] '
   read -r answer
-  case "$answer" in
-  [yY] | [yY][eE][sS]) ;;
-  *)
-    echo "Aborted."
-    exit 1
-    ;;
-  esac
+  [[ "$answer" =~ ^[yY] ]] || exit 1
 fi
 
-# Inside tmux (a pane, or the prefix + X job) the terminal or output pipe dies
-# with the server, and a later write would abort the cleanup: go quiet first.
-if [ -n "${TMUX:-}" ]; then
-  exec >/dev/null 2>&1
-fi
+# Run from prefix + X, this is a tmux job: keep going when the server dies.
+trap '' HUP TERM PIPE
+if [ -n "${TMUX:-}" ]; then exec >/dev/null 2>&1; fi
 
-# Kill the server first, so continuum can't start another autosave into a
-# cleared dir. Continuum runs tmux-resurrect's save.sh in the background, so
-# wait (up to 15s) for any save still running to finish before clearing, and
-# give up without deleting anything if one never does.
-if tmux kill-server 2>/dev/null; then
-  echo "Killed the tmux server."
-  sleep 0.5
-fi
-saving() { pgrep -f 'tmux-resurrect/scripts/save.sh' >/dev/null 2>&1; }
-for _ in $(seq 30); do
-  saving || break
-  sleep 0.5
-done
-if saving; then
-  echo "A tmux-resurrect save is still running; nothing deleted." >&2
-  exit 1
-fi
-
-# Delete only what tmux-resurrect writes, never anything else that shares a
-# custom dir: snapshots, the `last` link, the pane-contents archive and
-# its save/ and restore/ pane_contents working dirs (their parents only if
-# left empty).
-# Also clear the old ~/.tmux/resurrect default: .tmux.conf moves snapshots
-# from there into an empty snapshot dir on start, which would undo the reset.
-# And TMUX_RESURRECT_DIR, in case the live server was started with another dir:
-# the next server uses it again.
-for d in "$dir" "$(expand_path "${TMUX_RESURRECT_DIR:-$dir}")" "$HOME/.tmux/resurrect"; do
-  [ -d "$d" ] || continue
-  rm -rf "$d"/tmux_resurrect_*.txt "$d/last" "$d/pane_contents.tar.gz" \
-    "$d/save/pane_contents" "$d/restore/pane_contents"
-  rmdir "$d/save" "$d/restore" 2>/dev/null || true
-  echo "Cleared $d"
-done
+tmux kill-server 2>/dev/null || true
+sleep 1 # let an autosave already running finish before deleting
+rm -rf "${dir:?}"/*
+echo "Cleared $dir"

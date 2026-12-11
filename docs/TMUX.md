@@ -192,13 +192,12 @@ last snapshot when the server starts (`@continuum-restore` is on), so quitting
 the terminal and opening it again brings your sessions back. The terminal
 launches tmux on open, so there's no `@continuum-boot`.
 Snapshots live in `$TMUX_RESURRECT_DIR` (`~/.local/share/tmux/resurrect`,
-set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`. Snapshots in
-the old `~/.tmux/resurrect` default are moved there once on first start.
+set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`.
 
-To start over instead, `⌃b X` (`⌘⌥s` in the terminal; asks to confirm) or `tmux-reset` from any shell
-deletes every saved snapshot and kills the tmux server, so the next tmux comes
-up empty. The server has to go too, otherwise the next autosave would write the
-running sessions straight back. `tmux-reset -y` skips the prompt.
+To start over instead, `⌃b X` (`⌘⌥s` in the terminal; asks to confirm) or
+`tmux-reset` from any shell kills the tmux server and empties
+`$TMUX_RESURRECT_DIR`, so the next tmux comes up empty. `tmux-reset -y` skips
+the prompt.
 vim-tmux-navigator, tmux-yank, tmux-open and tmux-urlview provide the
 navigation, clipboard, open and URL keys listed in the sections above.
 
