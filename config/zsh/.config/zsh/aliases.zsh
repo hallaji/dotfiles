@@ -34,7 +34,7 @@ alias ,h="history" # Show command history
 # ┘└┘└─┘ ┴ └┴┘└─┘┴└─┴ ┴
 
 alias ,i="ping 8.8.8.8" # Check internet connection
-alias ,l="curl ipinfo.io/json" # Get the public IP address
+alias ,l="public_ip" # Show public IPv4/IPv6 info as JSON (VPN leak test)
 alias ,w="curl wttr.in/Melbourne,AU" # Check the weather
 
 # ┌─┐┌─┐┬─┐┌┬┐  ┌┬┐┌─┐┌┐┌┌─┐┌─┐┌─┐┌┬┐┌─┐┌┐┌┌┬┐
