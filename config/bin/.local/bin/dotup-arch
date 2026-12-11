@@ -61,6 +61,7 @@ sudo pacman -S --needed \
   alacritty \
   aria2 \
   base-devel \
+  clang \
   cmake \
   coreutils \
   cowsay \

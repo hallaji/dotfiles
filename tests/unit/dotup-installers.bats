@@ -241,7 +241,8 @@ case "$1 $2" in
       gradle) printf '9.0\n9.1-milestone-1\n' ;;
       python) printf '3.13.1\n3.14.0\n3.14.0t\n' ;;
     esac ;;
-  "install "*)   echo "install $2 $3" >>"$ASDF_LOG" ;;
+  "install "*)   echo "install $2 $3" >>"$ASDF_LOG"
+                 [ -z "$IGNORE_MISSING_DEPS" ] || echo "ignore-deps $2" >>"$ASDF_LOG" ;;
   "set --home")  echo "set $3 $4" >>"$ASDF_LOG" ;;
 esac
 ASDF
@@ -268,6 +269,8 @@ ASDF
   grep -q '^install python 3.14.0$' "$ASDF_LOG"
   # generic plugins go through `asdf latest`
   grep -q '^install golang 9.9.9$' "$ASDF_LOG"
+  # only redis skips its modules' distro dependency check
+  [ "$(grep '^ignore-deps' "$ASDF_LOG")" = "ignore-deps redis" ]
   # and no early-access / variant build is ever installed
   run ! grep -E 'jep401|milestone|3\.14\.0t' "$ASDF_LOG"
 }

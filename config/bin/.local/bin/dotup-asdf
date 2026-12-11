@@ -123,6 +123,13 @@ for item in "${ASDF_PLUGINS[@]}"; do
       fi
       ;;
     esac
+    # redis's module build: redisearch's dependency check rejects distros it
+    # doesn't list (e.g. Arch) before compiling; skip the check, the build
+    # itself works. (redisjson also needs libclang: clang on Arch.)
+    if [ "$item" = redis ]; then
+      export IGNORE_MISSING_DEPS=1
+    fi
+
     asdf install "$item" "$version"
   ); then
     asdf set --home "$item" "$version"
