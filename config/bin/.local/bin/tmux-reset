@@ -33,5 +33,6 @@ if [ -n "${TMUX:-}" ]; then exec >/dev/null 2>&1; fi
 
 tmux kill-server 2>/dev/null || true
 sleep 1 # let an autosave already running finish before deleting
-rm -rf "${dir:?}"/*
+# Only what tmux-resurrect writes, so a wrong TMUX_RESURRECT_DIR deletes nothing else.
+rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz"
 echo "Cleared $dir"

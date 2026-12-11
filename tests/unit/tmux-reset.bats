@@ -24,6 +24,13 @@ setup() {
   [ -z "$(ls -A "$TMUX_RESURRECT_DIR")" ]
 }
 
+@test "tmux-reset deletes only tmux-resurrect files" {
+  touch "$TMUX_RESURRECT_DIR/pane_contents.tar.gz" "$TMUX_RESURRECT_DIR/notes.txt"
+  run bash "$SCRIPT" -y
+  [ "$status" -eq 0 ]
+  [ "$(ls -A "$TMUX_RESURRECT_DIR")" = "notes.txt" ]
+}
+
 @test "tmux-reset still clears when run inside tmux and its output goes away" {
   run bash -c 'TMUX=/tmp/sock,1,0 bash "$1" -y | true' _ "$SCRIPT"
   [ -z "$(ls -A "$TMUX_RESURRECT_DIR")" ]

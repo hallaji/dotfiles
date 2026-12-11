@@ -195,9 +195,9 @@ Snapshots live in `$TMUX_RESURRECT_DIR` (`~/.local/share/tmux/resurrect`,
 set in `~/.env`), which `.tmux.conf` passes to `@resurrect-dir`.
 
 To start over instead, `⌃b X` (`⌘⌥s` in the terminal; asks to confirm) or
-`tmux-reset` from any shell kills the tmux server and empties
-`$TMUX_RESURRECT_DIR`, so the next tmux comes up empty. `tmux-reset -y` skips
-the prompt.
+`tmux-reset` from any shell kills the tmux server and deletes the saved
+sessions in `$TMUX_RESURRECT_DIR`, so the next tmux comes up empty.
+`tmux-reset -y` skips the prompt.
 vim-tmux-navigator, tmux-yank, tmux-open and tmux-urlview provide the
 navigation, clipboard, open and URL keys listed in the sections above.
 
