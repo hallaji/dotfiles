@@ -19,6 +19,18 @@ if [ "$(uname)" = "Darwin" ] && [[ "$SDKROOT" == /nix/store/* ]]; then
   exit 1
 fi
 
+# The same trap on any OS: a devbox project env (e.g. direnv in ~/.dotfiles)
+# puts nix's toolchain and build flags first, so the source builds miss system
+# headers and libraries (zstd.h, systemd, openssl). devbox global is fine.
+if [ -n "$DEVBOX_PROJECT_ROOT" ] && [[ "$DEVBOX_PROJECT_ROOT" != */devbox/global/* ]]; then
+  echo >&2
+  echo "!! Refusing to run: inside the devbox env of $DEVBOX_PROJECT_ROOT." >&2
+  echo "   Its nix toolchain hides system headers from source-built plugins" >&2
+  echo "   (python, ruby, postgres, php, redis). Run 'dotup asdf' from a plain" >&2
+  echo "   shell outside that project, e.g. after 'cd ~'." >&2
+  exit 1
+fi
+
 if ! type asdf &>/dev/null; then
   echo "ASDF not installed — nothing to do." >&2
   exit 0

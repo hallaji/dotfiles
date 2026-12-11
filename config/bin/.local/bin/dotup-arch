@@ -20,6 +20,19 @@ EOF
 
 sudo pacman -Syu
 
+# Generate the locale that ~/.env exports as LANG. A fresh Arch install only
+# has C/POSIX, which makes perl warn and postgres's initdb (dotup asdf) fail.
+lang="${LANG:-en_AU.UTF-8}"
+lang_norm="$(echo "$lang" | tr '[:upper:]' '[:lower:]' | tr -d '-')"
+if ! locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '-' | grep -Fx "$lang_norm" >/dev/null; then
+  echo "Generating locale $lang..."
+  if ! sudo sed -i "s/^#[[:space:]]*\(${lang//./\\.} \)/\1/" /etc/locale.gen ||
+    ! sudo locale-gen; then
+    echo "Locale $lang failed to generate" >&2
+    exit 1
+  fi
+fi
+
 # Installing Nix and Devbox, the same way as dotup-mac. Arch's admin group is
 # wheel (macOS's is admin).
 # https://docs.determinate.systems
@@ -39,6 +52,7 @@ sudo pacman -S --needed \
   alacritty \
   aria2 \
   base-devel \
+  cmake \
   coreutils \
   cowsay \
   curl \
@@ -70,9 +84,12 @@ sudo pacman -S --needed \
   openssh \
   pam-u2f \
   pinentry \
+  re2c \
+  rust \
   sequoia-sq \
   stow \
   the_silver_searcher \
+  tidy \
   tk \
   tmux \
   tree-sitter-cli \

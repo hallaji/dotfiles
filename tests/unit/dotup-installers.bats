@@ -21,9 +21,9 @@ setup() {
 }
 
 run_guard() {
-  # unset SDKROOT: this suite runs under `devbox run`, whose nix-store SDKROOT
-  # would trip dotup-asdf's macOS guard.
-  run bash -c "export PATH='$MINPATH'; unset SDKROOT; '$1'"
+  # unset SDKROOT and DEVBOX_PROJECT_ROOT: this suite runs under `devbox run`,
+  # whose env would trip dotup-asdf's devbox guards.
+  run bash -c "export PATH='$MINPATH'; unset SDKROOT DEVBOX_PROJECT_ROOT; '$1'"
 }
 
 @test "dotup-mac no-ops without brew" {
@@ -251,7 +251,7 @@ ASDF
 
   # -u SDKROOT: the script refuses to run with a nix-store SDKROOT on macOS,
   # and this suite runs under `devbox run`, which sets one.
-  run env -u SDKROOT PATH="$stub:$PATH" bash "$BIN/dotup-asdf"
+  run env -u SDKROOT -u DEVBOX_PROJECT_ROOT PATH="$stub:$PATH" bash "$BIN/dotup-asdf"
   [ "$status" -eq 0 ]
 
   # every plugin gets added (sampling across the list)
@@ -280,7 +280,7 @@ ASDF
 make_arch_stub_path() {
   ARCHSTUBS="$BATS_TEST_TMPDIR/archstubs"
   mkdir -p "$ARCHSTUBS"
-  for t in cat grep uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
+  for t in cat grep tr uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
   export DOTUP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
   echo 'NAME="Arch Linux"' >"$DOTUP_OS_RELEASE"
   export ARCH_LOG="$BATS_TEST_TMPDIR/arch.log"
@@ -291,10 +291,12 @@ make_arch_stub_path() {
   # curl fails like `curl -f` on a 404 when CURL_FAIL is set.
   printf '#!/bin/sh\necho "curl $*" >>"$ARCH_LOG"\n[ -z "$CURL_FAIL" ] || exit 22\n' >"$ARCHSTUBS/curl"
   printf '#!/bin/sh\necho "sh $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/sh"
+  # `locale -a` lists $LOCALES (none by default, like a fresh install).
+  printf '#!/bin/sh\n[ -z "$LOCALES" ] || printf "%%s\\n" $LOCALES\n' >"$ARCHSTUBS/locale"
   printf '#!/bin/sh\necho "bash FORCE=$FORCE $*" >>"$ARCH_LOG"\ncat >/dev/null\n' >"$ARCHSTUBS/bash"
   # chmod only the stubs: the symlinked real tools may point into a read-only
   # nix store.
-  for t in sudo pacman yay snap op wget curl sh bash; do chmod +x "$ARCHSTUBS/$t"; done
+  for t in sudo pacman yay snap op wget curl sh bash locale; do chmod +x "$ARCHSTUBS/$t"; done
 }
 
 run_arch() {
@@ -329,4 +331,42 @@ run_arch() {
   [ "$status" -ne 0 ]
   # it stopped at nix: devbox and the package install never ran
   run ! grep -E 'get\.jetify\.com|pacman -S --needed' "$ARCH_LOG"
+}
+
+@test "dotup-arch generates the LANG locale when it is missing" {
+  make_arch_stub_path
+  LANG=en_AU.UTF-8 LOCALES="C C.utf8 POSIX" run_arch
+  [ "$status" -eq 0 ]
+  # (the stub's sh echo eats the \1 backreference, so match up to it)
+  grep -qF 'sudo sed -i s/^#[[:space:]]*\(en_AU\.UTF-8 \)/' "$ARCH_LOG"
+  grep -q '/etc/locale\.gen$' "$ARCH_LOG"
+  grep -q '^sudo locale-gen$' "$ARCH_LOG"
+}
+
+@test "dotup-arch leaves the locale alone when LANG is already generated" {
+  make_arch_stub_path
+  LANG=en_AU.UTF-8 LOCALES="C C.utf8 en_AU.utf8 POSIX" run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -E 'locale\.gen|locale-gen' "$ARCH_LOG"
+}
+
+@test "dotup-asdf refuses to run inside a devbox project env" {
+  stub="$BATS_TEST_TMPDIR/asdfstub"
+  mkdir -p "$stub"
+  printf '#!/bin/sh\necho "asdf $*" >>"%s/asdf.log"\n' "$BATS_TEST_TMPDIR" >"$stub/asdf"
+  chmod +x "$stub/asdf"
+  run env -u SDKROOT DEVBOX_PROJECT_ROOT="$HOME/.dotfiles" PATH="$stub:$PATH" bash "$BIN/dotup-asdf"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Refusing to run"* ]]
+  [ ! -e "$BATS_TEST_TMPDIR/asdf.log" ]
+}
+
+@test "dotup-asdf runs under the devbox global env" {
+  stub="$BATS_TEST_TMPDIR/asdfstub"
+  mkdir -p "$stub"
+  printf '#!/bin/sh\necho "asdf $*" >>"%s/asdf.log"\n' "$BATS_TEST_TMPDIR" >"$stub/asdf"
+  chmod +x "$stub/asdf"
+  run env -u SDKROOT DEVBOX_PROJECT_ROOT="$HOME/.local/share/devbox/global/default" PATH="$stub:$PATH" bash "$BIN/dotup-asdf"
+  [[ "$output" != *"Refusing to run"* ]]
+  grep -q '^asdf plugin' "$BATS_TEST_TMPDIR/asdf.log"
 }
