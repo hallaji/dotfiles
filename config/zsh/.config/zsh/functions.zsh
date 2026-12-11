@@ -87,17 +87,22 @@ add_gopath() {
 
 # Print ipinfo's JSON (IP, network, location) for the public IPv4 and IPv6
 # exits. Doubles as a VPN leak test: with a VPN up, neither should name the home
-# ISP. A family with no route (or a firewall drop) reads "blocked". ipinfo.io
-# answers IPv4 only, so IPv6 goes to v6.ipinfo.io.
+# ISP. ipinfo.io answers IPv4 only, so IPv6 goes to v6.ipinfo.io. Proxies are
+# bypassed so the probe tests this machine's own routes. No address, no route or
+# a firewall drop (curl exit 6/7/28) reads "blocked"; any other failure (TLS, …)
+# is inconclusive and shows curl's exit code.
 public_ip() {
-  local family host json
+  local family host json rc
   for family in 4 6; do
     [[ $family == 4 ]] && host=ipinfo.io || host=v6.ipinfo.io
-    json=$(curl -"$family" -s -m 5 "https://$host/json" 2>/dev/null)
-    if [[ -n $json ]]; then
+    json=$(curl -"$family" -s -m 5 --noproxy '*' "https://$host/json" 2>/dev/null)
+    rc=$?
+    if [[ $rc == 0 && -n $json ]]; then
       printf 'IPv%s:\n%s\n' "$family" "$json"
-    else
+    elif [[ $rc == (6|7|28) ]]; then
       printf 'IPv%s: blocked\n' "$family"
+    else
+      printf 'IPv%s: inconclusive (curl exit %s)\n' "$family" "$rc"
     fi
   done
 }
