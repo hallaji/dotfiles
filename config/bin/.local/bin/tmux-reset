@@ -26,17 +26,41 @@ case "${1:-}" in
   ;;
 esac
 
-# Every place tmux-resurrect may keep snapshots: the configured @resurrect-dir
-# (when a server is running to ask), its legacy ~/.tmux/resurrect default and
-# its XDG default. The configured path is expanded the way tmux-resurrect does
-# it: a leading ~, $HOME and $HOSTNAME.
+# Survive the server going down: when run from the prefix + X binding this is a
+# tmux job, which the dying server signals.
+trap '' HUP TERM
+
+# Expand a path the way tmux-resurrect does: a leading ~, $HOME and $HOSTNAME.
+expand_path() {
+  local path="$1"
+  path="${path/#\~/$HOME}"
+  path="${path//\$HOME/$HOME}"
+  path="${path//\$HOSTNAME/$(hostname)}"
+  printf '%s\n' "$path"
+}
+
+# The @resurrect-dir option: asked from the running server, or read from the
+# tmux config when no server is up.
+configured_dir() {
+  local value conf
+  if value="$(tmux show-options -gqv @resurrect-dir 2>/dev/null)"; then
+    printf '%s\n' "$value"
+    return
+  fi
+  for conf in "$HOME/.tmux.conf" "${XDG_CONFIG_HOME:-$HOME/.config}/tmux/tmux.conf"; do
+    [ -f "$conf" ] || continue
+    sed -En "s/^[[:space:]]*set(-option)?[[:space:]]+-g[[:space:]]+@resurrect-dir[[:space:]]+//p" "$conf" |
+      tail -n 1 | sed -E "s/^['\"]//; s/['\"][[:space:]]*\$//"
+    return
+  done
+}
+
+# Every place tmux-resurrect may keep snapshots: the configured @resurrect-dir,
+# its legacy ~/.tmux/resurrect default and its XDG default.
 dirs=()
-configured="$(tmux show-options -gqv @resurrect-dir 2>/dev/null || true)"
+configured="$(configured_dir)"
 if [ -n "$configured" ]; then
-  configured="${configured/#\~/$HOME}"
-  configured="${configured//\$HOME/$HOME}"
-  configured="${configured//\$HOSTNAME/$(hostname)}"
-  dirs+=("$configured")
+  dirs+=("$(expand_path "$configured")")
 fi
 dirs+=("$HOME/.tmux/resurrect" "${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect")
 
@@ -52,14 +76,19 @@ if ! $yes; then
   esac
 fi
 
-for dir in "${dirs[@]}"; do
-  [ -d "$dir" ] || continue
-  # -H: the dir itself may be a symlink (e.g. to backup storage); follow it,
-  # but not the symlinks inside it, such as resurrect's `last`.
-  find -H "$dir" -mindepth 1 -delete
-  echo "Cleared $dir"
-done
-
+# Kill the server first, so continuum can't autosave into a cleared dir, and
+# give a background save already in flight a moment to finish before clearing.
 if tmux kill-server 2>/dev/null; then
   echo "Killed the tmux server."
+  sleep 1
 fi
+
+# Delete only what tmux-resurrect writes, never anything else that shares a
+# configured dir: snapshots, the `last` link, the pane-contents archive and
+# its save/restore working dirs.
+for dir in "${dirs[@]}"; do
+  [ -d "$dir" ] || continue
+  rm -rf "$dir"/tmux_resurrect_*.txt "$dir/last" "$dir/pane_contents.tar.gz" \
+    "$dir/save" "$dir/restore"
+  echo "Cleared $dir"
+done
