@@ -83,14 +83,20 @@ fi
 
 # Kill the server first, so continuum can't start another autosave into a
 # cleared dir. Continuum runs tmux-resurrect's save.sh in the background, so
-# wait (up to 15s) for any save already in flight to finish before clearing.
+# wait (up to 15s) for any save still running to finish before clearing, and
+# give up without deleting anything if one never does.
 if tmux kill-server 2>/dev/null; then
   echo "Killed the tmux server."
   sleep 0.5
-  for _ in $(seq 30); do
-    pgrep -f 'tmux-resurrect/scripts/save.sh' >/dev/null 2>&1 || break
-    sleep 0.5
-  done
+fi
+saving() { pgrep -f 'tmux-resurrect/scripts/save.sh' >/dev/null 2>&1; }
+for _ in $(seq 30); do
+  saving || break
+  sleep 0.5
+done
+if saving; then
+  echo "A tmux-resurrect save is still running; nothing deleted." >&2
+  exit 1
 fi
 
 # Delete only what tmux-resurrect writes, never anything else that shares a
@@ -99,7 +105,9 @@ fi
 # left empty).
 # Also clear the old ~/.tmux/resurrect default: .tmux.conf moves snapshots
 # from there into an empty snapshot dir on start, which would undo the reset.
-for d in "$dir" "$HOME/.tmux/resurrect"; do
+# And TMUX_RESURRECT_DIR, in case the live server was started with another dir:
+# the next server uses it again.
+for d in "$dir" "$(expand_path "${TMUX_RESURRECT_DIR:-$dir}")" "$HOME/.tmux/resurrect"; do
   [ -d "$d" ] || continue
   rm -rf "$d"/tmux_resurrect_*.txt "$d/last" "$d/pane_contents.tar.gz" \
     "$d/save/pane_contents" "$d/restore/pane_contents"

@@ -145,6 +145,24 @@ assert_cleared() {
   assert_cleared "$XDG"
 }
 
+@test "tmux-reset deletes nothing if a save never finishes" {
+  printf '#!/bin/sh\nexit 0\n' >"$STUB/pgrep"
+  printf '#!/bin/sh\n' >"$STUB/sleep"
+  chmod +x "$STUB/pgrep" "$STUB/sleep"
+  run bash "$SCRIPT" -y
+  [ "$status" -eq 1 ]
+  [ -L "$XDG/last" ]
+}
+
+@test "tmux-reset also clears TMUX_RESURRECT_DIR when the server uses another dir" {
+  mkdir -p "$HOME/live" "$HOME/next"
+  touch "$HOME/live/tmux_resurrect_x.txt" "$HOME/next/tmux_resurrect_y.txt"
+  RESURRECT_DIR="$HOME/live" TMUX_RESURRECT_DIR="$HOME/next" run bash "$SCRIPT" -y
+  [ "$status" -eq 0 ]
+  assert_cleared "$HOME/live"
+  assert_cleared "$HOME/next"
+}
+
 @test "tmux-reset rejects an unknown argument even after -y" {
   run bash "$SCRIPT" -y --nope
   [ "$status" -eq 2 ]
