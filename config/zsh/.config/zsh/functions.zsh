@@ -85,18 +85,17 @@ add_gopath() {
 # │││├┤  │ ││││ │├┬┘├┴┐
 # ┘└┘└─┘ ┴ └┴┘└─┘┴└─┴ ┴
 
-# Print the public IP and its network (org) for IPv4 and IPv6. Doubles as a VPN
-# leak test: with a VPN up, neither line should name the home ISP. A family with
-# no route (or a firewall drop) reads "blocked". ipinfo.io answers IPv4 only, so
-# IPv6 goes to v6.ipinfo.io.
+# Print ipinfo's JSON (IP, network, location) for the public IPv4 and IPv6
+# exits. Doubles as a VPN leak test: with a VPN up, neither should name the home
+# ISP. A family with no route (or a firewall drop) reads "blocked". ipinfo.io
+# answers IPv4 only, so IPv6 goes to v6.ipinfo.io.
 public_ip() {
-  local family host ip org
+  local family host json
   for family in 4 6; do
     [[ $family == 4 ]] && host=ipinfo.io || host=v6.ipinfo.io
-    ip=$(curl -"$family" -s -m 5 "https://$host/ip" 2>/dev/null)
-    if [[ -n $ip ]]; then
-      org=$(curl -"$family" -s -m 5 "https://$host/org" 2>/dev/null)
-      printf 'IPv%s: %s  %s\n' "$family" "$ip" "$org"
+    json=$(curl -"$family" -s -m 5 "https://$host/json" 2>/dev/null)
+    if [[ -n $json ]]; then
+      printf 'IPv%s:\n%s\n' "$family" "$json"
     else
       printf 'IPv%s: blocked\n' "$family"
     fi
