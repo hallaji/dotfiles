@@ -304,6 +304,16 @@ make_arch_stub_path() {
   echo 'NAME="Arch Linux"' >"$DOTUP_OS_RELEASE"
   export ARCH_LOG="$BATS_TEST_TMPDIR/arch.log"
   : >"$ARCH_LOG"
+  # PAM fixtures (stock header; no fprintd module unless a test adds one), so
+  # the real /etc/pam.d is never read.
+  export DOTUP_PAM_DIR="$BATS_TEST_TMPDIR/pam.d"
+  export DOTUP_PAM_VENDOR_DIR="$BATS_TEST_TMPDIR/vendor-pam.d"
+  export DOTUP_PAM_FPRINTD="$BATS_TEST_TMPDIR/pam_fprintd.so"
+  mkdir -p "$DOTUP_PAM_DIR" "$DOTUP_PAM_VENDOR_DIR"
+  printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_VENDOR_DIR/polkit-1"
+  for f in sudo system-local-login; do
+    printf '#%%PAM-1.0\n\nauth include system-auth\n' >"$DOTUP_PAM_DIR/$f"
+  done
   for t in sudo pacman yay snap op wget; do
     printf '#!/bin/sh\necho "%s $*" >>"$ARCH_LOG"\n' "$t" >"$ARCHSTUBS/$t"
   done
@@ -382,6 +392,81 @@ run_arch() {
   LANG=en_AU.UTF-8 LOCALES="C C.utf8 en_AU.utf8 POSIX" run_arch
   [ "$status" -eq 0 ]
   run ! grep -E 'locale\.gen|locale-gen' "$ARCH_LOG"
+}
+
+@test "dotup-arch installs fprintd and LocalSend" {
+  make_arch_stub_path
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -q '^sudo pacman -S --needed .* fprintd ' "$ARCH_LOG"
+  grep -q '^yay -S --needed localsend-bin$' "$ARCH_LOG"
+}
+
+@test "dotup-arch adds fingerprint auth to sudo and polkit, not login" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -qxF "sudo sed -i /^#%PAM-1.0/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+  # polkit-1 only ships in /usr/lib/pam.d, so it's copied to /etc/pam.d first
+  grep -qxF "sudo cp $DOTUP_PAM_VENDOR_DIR/polkit-1 $DOTUP_PAM_DIR/polkit-1" "$ARCH_LOG"
+  grep -qxF "sudo sed -i /^#%PAM-1.0/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/polkit-1" "$ARCH_LOG"
+  run ! grep -F system-local-login "$ARCH_LOG"
+}
+
+@test "dotup-arch edits an /etc/pam.d polkit-1 in place" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_DIR/polkit-1"
+  run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'sudo cp' "$ARCH_LOG"
+  grep -qxF "sudo sed -i /^#%PAM-1.0/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/polkit-1" "$ARCH_LOG"
+}
+
+@test "dotup-arch does not add fingerprint auth twice" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\nauth      sufficient  pam_fprintd.so\n' | tee "$DOTUP_PAM_DIR/sudo" >"$DOTUP_PAM_DIR/polkit-1"
+  run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch sees a fingerprint rule with another path or control" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\n-auth [success=done default=ignore] /usr/lib/security/pam_fprintd.so\n' | tee "$DOTUP_PAM_DIR/sudo" >"$DOTUP_PAM_VENDOR_DIR/polkit-1"
+  run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch ignores pam_fprintd.so outside the module field" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\nauth required pam_unix.so # not pam_fprintd.so\n' >"$DOTUP_PAM_DIR/sudo"
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -qF "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
+@test "dotup-arch leaves PAM alone when pam_fprintd is not installed" {
+  make_arch_stub_path
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pam_fprintd.so not found"* ]]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch skips a PAM file without the #%PAM-1.0 header" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf 'auth include system-auth\n' >"$DOTUP_PAM_DIR/sudo"
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping fingerprint auth for sudo"* ]]
+  run ! grep -F "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
 }
 
 @test "dotup-asdf refuses to run inside a devbox project env" {
