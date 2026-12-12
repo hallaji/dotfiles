@@ -154,7 +154,7 @@ flowchart LR
 | `daemons` check | `launchctl` labels (skhd, sketchybar, borders) | `pgrep` (Hyprland)                       |
 | Clipboard       | `pbcopy` / `pbpaste`                           | `wl-clipboard` (Wayland), `xclip` (X11)  |
 | Secrets / 2FA   | 1Password CLI + pinentry-mac                   | 1Password CLI + pam-u2f / libfido2       |
-| Fingerprint     | Touch ID (not wired to `sudo` yet)             | fprintd → `sudo` (PAM)                   |
+| Fingerprint     | Touch ID (not wired to `sudo` yet)             | fprintd → `sudo` + polkit (PAM)          |
 
 **Maturity:** macOS is the primary, fully wired setup; the Arch/Hyprland machine
 is supported but minimal and still growing (the `daemons` check only watches
