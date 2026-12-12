@@ -81,16 +81,22 @@ sudo pacman -S --needed \
   github-cli \
   gnupg \
   go \
+  gst-libav \
+  gst-plugins-bad \
+  gst-plugins-good \
+  gst-plugins-ugly \
   hyprland \
   i3 \
   imagemagick \
   inetutils \
+  intel-media-driver \
   jq \
   lazygit \
   less \
   libfido2 \
   lolcat \
   mermaid-cli \
+  mpv \
   neovim \
   openssh \
   pam-u2f \
