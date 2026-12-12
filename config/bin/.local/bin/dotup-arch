@@ -115,13 +115,9 @@ sudo pacman -S --needed \
   zoxide \
   zsh
 
-# Fingerprint reader (fprintd): let a finger stand in for the password at sudo
-# and the console/TTY login. GNOME's login and lock screen use it once it's
-# turned on in Settings, so they need no file here. The PAM line goes after the
-# #%PAM-1.0 header, only once, and only when the module is installed, since a
-# PAM line for a missing module would break sudo. Enrol with fprintd-enroll.
+# Fingerprint for sudo and console login (GNOME's is set in Settings). Added
+# once, and only if the module exists, since a missing one would break sudo.
 # https://wiki.archlinux.org/title/Fprint
-# DOTUP_PAM_DIR / DOTUP_PAM_FPRINTD let the tests point at fixtures.
 pam_dir="${DOTUP_PAM_DIR:-/etc/pam.d}"
 pam_fprintd="${DOTUP_PAM_FPRINTD:-/usr/lib/security/pam_fprintd.so}"
 if [ -e "$pam_fprintd" ]; then
@@ -157,8 +153,6 @@ yay -S --needed asdf-vm
 # https://ohmyposh.dev/docs/installation/linux
 yay -S --needed oh-my-posh-bin
 
-# LocalSend: share files with nearby devices over the local network. It is
-# only in the AUR; the -bin package is the upstream release, so nothing builds.
 # https://localsend.org
 yay -S --needed localsend-bin
 
