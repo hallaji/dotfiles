@@ -431,6 +431,15 @@ run_arch() {
   run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
 }
 
+@test "dotup-arch ignores pam_fprintd.so outside the module field" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\nauth required pam_unix.so # not pam_fprintd.so\n' >"$DOTUP_PAM_DIR/sudo"
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -qF "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
 @test "dotup-arch leaves PAM alone when pam_fprintd is not installed" {
   make_arch_stub_path
   run_arch
