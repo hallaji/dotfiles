@@ -421,6 +421,16 @@ run_arch() {
   run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
 }
 
+@test "dotup-arch sees a fingerprint rule with another path or control" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf '#%%PAM-1.0\nauth [success=done default=ignore] /usr/lib/security/pam_fprintd.so\n' >"$DOTUP_PAM_DIR/sudo"
+  printf '#%%PAM-1.0\n-auth sufficient pam_fprintd.so max-tries=2\n' >"$DOTUP_PAM_DIR/system-local-login"
+  run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
 @test "dotup-arch leaves PAM alone when pam_fprintd is not installed" {
   make_arch_stub_path
   run_arch

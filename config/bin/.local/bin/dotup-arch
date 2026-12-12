@@ -128,7 +128,7 @@ if [ -e "$pam_fprintd" ]; then
   for pam_file in "$pam_dir/sudo" "$pam_dir/system-local-login"; do
     if ! grep -q '^#%PAM-1.0' "$pam_file" 2>/dev/null; then
       echo "Skipping fingerprint auth for $pam_file (missing, or no #%PAM-1.0 header)" >&2
-    elif ! grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_fprintd\.so' "$pam_file"; then
+    elif ! grep -Eq '^[[:space:]]*-?auth[[:space:]].*pam_fprintd\.so([[:space:]]|$)' "$pam_file"; then
       sudo sed -i '/^#%PAM-1.0/a auth sufficient pam_fprintd.so' "$pam_file"
     fi
   done
