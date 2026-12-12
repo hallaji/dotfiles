@@ -73,6 +73,7 @@ sudo pacman -S --needed \
   dolphin \
   figlet \
   firefox \
+  fprintd \
   fwupd \
   fzf \
   ghostty \
@@ -114,6 +115,27 @@ sudo pacman -S --needed \
   zoxide \
   zsh
 
+# Fingerprint reader (fprintd): let a finger stand in for the password at sudo
+# and the console/TTY login. GNOME's login and lock screen use it once it's
+# turned on in Settings, so they need no file here. The PAM line goes after the
+# #%PAM-1.0 header, only once, and only when the module is installed, since a
+# PAM line for a missing module would break sudo. Enrol with fprintd-enroll.
+# https://wiki.archlinux.org/title/Fprint
+# DOTUP_PAM_DIR / DOTUP_PAM_FPRINTD let the tests point at fixtures.
+pam_dir="${DOTUP_PAM_DIR:-/etc/pam.d}"
+pam_fprintd="${DOTUP_PAM_FPRINTD:-/usr/lib/security/pam_fprintd.so}"
+if [ -e "$pam_fprintd" ]; then
+  for pam_file in "$pam_dir/sudo" "$pam_dir/system-local-login"; do
+    if ! grep -q '^#%PAM-1.0' "$pam_file" 2>/dev/null; then
+      echo "Skipping fingerprint auth for $pam_file (missing, or no #%PAM-1.0 header)" >&2
+    elif ! grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_fprintd\.so' "$pam_file"; then
+      sudo sed -i '/^#%PAM-1.0/a auth sufficient pam_fprintd.so' "$pam_file"
+    fi
+  done
+else
+  echo "pam_fprintd.so not found, skipping fingerprint auth" >&2
+fi
+
 # Building AUR packages
 # https://aur.archlinux.org
 
@@ -134,6 +156,11 @@ yay -S --needed asdf-vm
 
 # https://ohmyposh.dev/docs/installation/linux
 yay -S --needed oh-my-posh-bin
+
+# LocalSend: share files with nearby devices over the local network. It is
+# only in the AUR; the -bin package is the upstream release, so nothing builds.
+# https://localsend.org
+yay -S --needed localsend-bin
 
 # https://snapcraft.io/docs/tutorials/install-the-daemon/arch-linux/
 type snap &>/dev/null || (

@@ -304,6 +304,14 @@ make_arch_stub_path() {
   echo 'NAME="Arch Linux"' >"$DOTUP_OS_RELEASE"
   export ARCH_LOG="$BATS_TEST_TMPDIR/arch.log"
   : >"$ARCH_LOG"
+  # PAM fixtures: Arch's stock headers, and no fprintd module unless a test
+  # creates one, so the real /etc/pam.d is never read.
+  export DOTUP_PAM_DIR="$BATS_TEST_TMPDIR/pam.d"
+  export DOTUP_PAM_FPRINTD="$BATS_TEST_TMPDIR/pam_fprintd.so"
+  mkdir -p "$DOTUP_PAM_DIR"
+  for f in sudo system-local-login; do
+    printf '#%%PAM-1.0\n\nauth include system-auth\n' >"$DOTUP_PAM_DIR/$f"
+  done
   for t in sudo pacman yay snap op wget; do
     printf '#!/bin/sh\necho "%s $*" >>"$ARCH_LOG"\n' "$t" >"$ARCHSTUBS/$t"
   done
@@ -382,6 +390,54 @@ run_arch() {
   LANG=en_AU.UTF-8 LOCALES="C C.utf8 en_AU.utf8 POSIX" run_arch
   [ "$status" -eq 0 ]
   run ! grep -E 'locale\.gen|locale-gen' "$ARCH_LOG"
+}
+
+@test "dotup-arch installs fprintd and LocalSend" {
+  make_arch_stub_path
+  run_arch
+  [ "$status" -eq 0 ]
+  grep -q '^sudo pacman -S --needed .* fprintd ' "$ARCH_LOG"
+  grep -q '^yay -S --needed localsend-bin$' "$ARCH_LOG"
+}
+
+@test "dotup-arch adds fingerprint auth after the PAM header of sudo and login" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  run_arch
+  [ "$status" -eq 0 ]
+  for f in sudo system-local-login; do
+    grep -qxF "sudo sed -i /^#%PAM-1.0/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/$f" "$ARCH_LOG"
+  done
+}
+
+@test "dotup-arch does not add fingerprint auth twice" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  for f in sudo system-local-login; do
+    printf '#%%PAM-1.0\nauth      sufficient  pam_fprintd.so\nauth include system-auth\n' >"$DOTUP_PAM_DIR/$f"
+  done
+  run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch leaves PAM alone when pam_fprintd is not installed" {
+  make_arch_stub_path
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pam_fprintd.so not found"* ]]
+  run ! grep -F 'pam_fprintd.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch skips a PAM file without the #%PAM-1.0 header" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_FPRINTD"
+  printf 'auth include system-auth\n' >"$DOTUP_PAM_DIR/sudo"
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping fingerprint auth for $DOTUP_PAM_DIR/sudo"* ]]
+  run ! grep -F "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+  grep -qF "pam_fprintd.so $DOTUP_PAM_DIR/system-local-login" "$ARCH_LOG"
 }
 
 @test "dotup-asdf refuses to run inside a devbox project env" {

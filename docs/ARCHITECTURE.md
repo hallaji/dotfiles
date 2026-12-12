@@ -154,13 +154,16 @@ flowchart LR
 | `daemons` check | `launchctl` labels (skhd, sketchybar, borders) | `pgrep` (Hyprland)                       |
 | Clipboard       | `pbcopy` / `pbpaste`                           | `wl-clipboard` (Wayland), `xclip` (X11)  |
 | Secrets / 2FA   | 1Password CLI + pinentry-mac                   | 1Password CLI + pam-u2f / libfido2       |
+| Fingerprint     | Touch ID (not wired to `sudo` yet)             | fprintd → `sudo` + console login (PAM)   |
 
 **Maturity:** macOS is the primary, fully wired setup; the Arch/Hyprland machine
 is supported but minimal and still growing (the `daemons` check only watches
-`Hyprland`). One known parity gap to close as Linux matures:
+`Hyprland`). Known parity gaps to close:
 
 - `dotup services` only starts the macOS daemons; there is no Linux equivalent
   (e.g. `systemd --user` units) yet.
+- `dotup arch` turns on fingerprint `sudo` (`pam_fprintd`), but `dotup mac` does
+  not yet do the same with Touch ID (`pam_tid` in `/etc/pam.d/sudo_local`).
 
 For keybindings see the per-tool playbooks — [NEOVIM.md](NEOVIM.md),
 [AEROSPACE.md](AEROSPACE.md), [HOTKEYS.md](HOTKEYS.md), [TMUX.md](TMUX.md),
