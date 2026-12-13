@@ -313,7 +313,9 @@ make_arch_stub_path() {
   export DOTUP_U2F_KEYS="$BATS_TEST_TMPDIR/Yubico/u2f_keys"
   export DOTUP_U2F_MAPPINGS="$BATS_TEST_TMPDIR/u2f_mappings"
   mkdir -p "$DOTUP_PAM_DIR" "$DOTUP_PAM_VENDOR_DIR"
-  printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_VENDOR_DIR/polkit-1"
+  for f in polkit-1 gdm-password; do
+    printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_VENDOR_DIR/$f"
+  done
   for f in sudo system-local-login; do
     printf '#%%PAM-1.0\n\nauth include system-auth\n' >"$DOTUP_PAM_DIR/$f"
   done
@@ -491,11 +493,11 @@ U2F_RULE() { echo "auth sufficient pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue p
   grep -qx 'pamu2fcfg -N' "$ARCH_LOG"
   grep -qxF "sudo tee -a $DOTUP_U2F_MAPPINGS" "$ARCH_LOG"
   [ ! -e "$DOTUP_U2F_KEYS" ]
-  for f in sudo polkit-1; do
+  # gdm-password only ships in /usr/lib/pam.d, so it's copied first
+  grep -qxF "sudo cp $DOTUP_PAM_VENDOR_DIR/gdm-password $DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG"
+  for f in sudo polkit-1 gdm-password; do
     grep -qxF "sudo sed -i /^#%PAM-1.0/a $(U2F_RULE) $DOTUP_PAM_DIR/$f" "$ARCH_LOG"
   done
-  # not the login screen
-  run ! grep -F gdm-password "$ARCH_LOG"
   # both insert after the header, so the later u2f line lands above fprintd
   fp="$(grep -n "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG" | cut -d: -f1)"
   u2f="$(grep -n "pam_u2f.so .* $DOTUP_PAM_DIR/sudo" "$ARCH_LOG" | cut -d: -f1)"
@@ -530,7 +532,7 @@ U2F_RULE() { echo "auth sufficient pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue p
   make_arch_stub_path
   touch "$DOTUP_PAM_U2F"
   echo "me:key" >"$DOTUP_U2F_MAPPINGS"
-  for f in sudo polkit-1; do
+  for f in sudo polkit-1 gdm-password; do
     printf '#%%PAM-1.0\n%s\n' "$(U2F_RULE)" >"$DOTUP_PAM_DIR/$f"
   done
   USER=me run_arch
@@ -559,6 +561,17 @@ U2F_RULE() { echo "auth sufficient pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue p
   run_arch
   [ "$status" -eq 0 ]
   grep -qxF "sudo sed -i /^[^#]*pam_u2f\.so/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
+@test "dotup-arch skips a headerless gdm-password for the YubiKey" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  echo "me:key" >"$DOTUP_U2F_MAPPINGS"
+  echo "auth sufficient pam_u2f.so" >"$DOTUP_PAM_DIR/gdm-password"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping YubiKey auth for gdm-password"* ]]
+  run ! grep -F "$DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG"
 }
 
 @test "dotup-arch leaves PAM alone when the YubiKey is not registered" {
