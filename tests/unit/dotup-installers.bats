@@ -297,7 +297,7 @@ ASDF
 make_arch_stub_path() {
   ARCHSTUBS="$BATS_TEST_TMPDIR/archstubs"
   mkdir -p "$ARCHSTUBS"
-  for t in cat grep tr uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
+  for t in cat grep id tr uname; do ln -sf "$(command -v "$t")" "$ARCHSTUBS/$t"; done
   # Pin LANG to ~/.env's value so the locale step doesn't follow the runner's.
   export LANG=en_AU.UTF-8
   export DOTUP_OS_RELEASE="$BATS_TEST_TMPDIR/os-release"
@@ -309,8 +309,13 @@ make_arch_stub_path() {
   export DOTUP_PAM_DIR="$BATS_TEST_TMPDIR/pam.d"
   export DOTUP_PAM_VENDOR_DIR="$BATS_TEST_TMPDIR/vendor-pam.d"
   export DOTUP_PAM_FPRINTD="$BATS_TEST_TMPDIR/pam_fprintd.so"
+  export DOTUP_PAM_U2F="$BATS_TEST_TMPDIR/pam_u2f.so"
+  export DOTUP_U2F_KEYS="$BATS_TEST_TMPDIR/Yubico/u2f_keys"
+  export DOTUP_U2F_MAPPINGS="$BATS_TEST_TMPDIR/u2f_mappings"
   mkdir -p "$DOTUP_PAM_DIR" "$DOTUP_PAM_VENDOR_DIR"
-  printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_VENDOR_DIR/polkit-1"
+  for f in polkit-1 gdm-password; do
+    printf '#%%PAM-1.0\nauth include system-auth\n' >"$DOTUP_PAM_VENDOR_DIR/$f"
+  done
   for f in sudo system-local-login; do
     printf '#%%PAM-1.0\n\nauth include system-auth\n' >"$DOTUP_PAM_DIR/$f"
   done
@@ -394,11 +399,12 @@ run_arch() {
   run ! grep -E 'locale\.gen|locale-gen' "$ARCH_LOG"
 }
 
-@test "dotup-arch installs fprintd and LocalSend" {
+@test "dotup-arch installs fprintd, pam-u2f and LocalSend" {
   make_arch_stub_path
   run_arch
   [ "$status" -eq 0 ]
   grep -q '^sudo pacman -S --needed .* fprintd ' "$ARCH_LOG"
+  grep -q '^sudo pacman -S --needed .* pam-u2f .* yubikey-manager ' "$ARCH_LOG"
   grep -q '^yay -S --needed localsend-bin$' "$ARCH_LOG"
 }
 
@@ -467,6 +473,106 @@ run_arch() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Skipping fingerprint auth for sudo"* ]]
   run ! grep -F "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
+# pamu2fcfg stub: prints a key line for $USER, or fails like it does with no
+# key. The real sed runs the YubiKey reconcile step on a scratch copy.
+stub_pamu2fcfg() {
+  printf '#!/bin/sh\necho "pamu2fcfg $*" >>"$ARCH_LOG"\n[ -z "$NO_KEY" ] || exit 1\necho "me:key"\n' >"$ARCHSTUBS/pamu2fcfg"
+  chmod +x "$ARCHSTUBS/pamu2fcfg"
+}
+
+U2F_RULE() { echo "auth sufficient pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue pinverification=1"; }
+
+@test "dotup-arch registers the YubiKey with a PIN in a root-owned map" {
+  make_arch_stub_path
+  stub_pamu2fcfg
+  touch "$DOTUP_PAM_U2F" "$DOTUP_PAM_FPRINTD"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  grep -qx 'pamu2fcfg -N' "$ARCH_LOG"
+  grep -qxF "sudo tee -a $DOTUP_U2F_MAPPINGS" "$ARCH_LOG"
+  [ ! -e "$DOTUP_U2F_KEYS" ]
+  # gdm-password only ships in /usr/lib/pam.d, so it's copied first
+  grep -qxF "sudo cp $DOTUP_PAM_VENDOR_DIR/gdm-password $DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG"
+  for f in sudo polkit-1 gdm-password; do
+    grep -qxF "sudo sed -i /^#%PAM-1.0/a $(U2F_RULE) $DOTUP_PAM_DIR/$f" "$ARCH_LOG"
+  done
+  # both insert after the header, so the later u2f line lands above fprintd
+  fp="$(grep -n "pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG" | cut -d: -f1)"
+  u2f="$(grep -n "pam_u2f.so .* $DOTUP_PAM_DIR/sudo" "$ARCH_LOG" | cut -d: -f1)"
+  [ "$fp" -lt "$u2f" ]
+}
+
+@test "dotup-arch reuses an existing ~/.config/Yubico/u2f_keys" {
+  make_arch_stub_path
+  stub_pamu2fcfg
+  touch "$DOTUP_PAM_U2F"
+  mkdir -p "${DOTUP_U2F_KEYS%/*}"
+  echo "me:old" >"$DOTUP_U2F_KEYS"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pamu2fcfg' "$ARCH_LOG"
+  grep -qxF "sudo tee -a $DOTUP_U2F_MAPPINGS" "$ARCH_LOG"
+  grep -qF "$(U2F_RULE) $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
+@test "dotup-arch skips registration when the map has the user" {
+  make_arch_stub_path
+  stub_pamu2fcfg
+  touch "$DOTUP_PAM_U2F"
+  echo "me:key" >"$DOTUP_U2F_MAPPINGS"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -E 'pamu2fcfg|tee' "$ARCH_LOG"
+  grep -qF "$(U2F_RULE) $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
+}
+
+@test "dotup-arch does not add YubiKey auth twice" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  echo "me:key" >"$DOTUP_U2F_MAPPINGS"
+  for f in sudo polkit-1 gdm-password; do
+    printf '#%%PAM-1.0\n%s\n' "$(U2F_RULE)" >"$DOTUP_PAM_DIR/$f"
+  done
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  run ! grep -F 'pam_u2f.so' "$ARCH_LOG"
+}
+
+@test "dotup-arch brings a hand-added pam_u2f line to the PIN and map args" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  echo "me:key" >"$DOTUP_U2F_MAPPINGS"
+  printf '#%%PAM-1.0\nauth required pam_u2f.so cue\n' >"$DOTUP_PAM_DIR/sudo"
+  # let the real sed apply the edit to the sudo fixture to see the result
+  ln -sf "$(command -v sed)" "$ARCHSTUBS/sed"
+  printf '#!/bin/bash\necho "sudo $*" >>"$ARCH_LOG"\n[ "$1" != sed ] || [ "${*: -1}" != "$DOTUP_PAM_DIR/sudo" ] || "$@"\n' >"$ARCHSTUBS/sudo"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  grep -qxF "auth required pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue pinverification=1" "$DOTUP_PAM_DIR/sudo"
+  [ "$(grep -c pam_u2f "$DOTUP_PAM_DIR/sudo")" -eq 1 ]
+}
+
+@test "dotup-arch skips a headerless gdm-password for the YubiKey" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  echo "me:key" >"$DOTUP_U2F_MAPPINGS"
+  echo "auth sufficient pam_u2f.so" >"$DOTUP_PAM_DIR/gdm-password"
+  USER=me run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping YubiKey auth for gdm-password"* ]]
+  run ! grep -F "$DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG"
+}
+
+@test "dotup-arch leaves PAM alone when the YubiKey is not registered" {
+  make_arch_stub_path
+  stub_pamu2fcfg
+  touch "$DOTUP_PAM_U2F"
+  NO_KEY=1 USER=me run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"YubiKey not registered"* ]]
+  run ! grep -E 'tee|pam_u2f.so' "$ARCH_LOG"
 }
 
 @test "dotup-asdf refuses to run inside a devbox project env" {

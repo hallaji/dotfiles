@@ -121,28 +121,71 @@ sudo pacman -S --needed \
   zoxide \
   zsh
 
-# Fingerprint for sudo and polkit (e.g. 1Password unlock); GNOME's login and
-# lock screen are set in Settings. Added once, and only if the module exists,
-# since a missing one breaks sudo. A file only in /usr/lib/pam.d is copied to
+# PAM: put "auth sufficient <module> <args>" right after the #%PAM-1.0 header
+# of each named file, once. A file only in /usr/lib/pam.d is copied to
 # /etc/pam.d first, which overrides it.
-# https://wiki.archlinux.org/title/Fprint
 pam_dir="${DOTUP_PAM_DIR:-/etc/pam.d}"
 pam_vendor_dir="${DOTUP_PAM_VENDOR_DIR:-/usr/lib/pam.d}"
-pam_fprintd="${DOTUP_PAM_FPRINTD:-/usr/lib/security/pam_fprintd.so}"
-if [ ! -e "$pam_fprintd" ]; then
-  echo "pam_fprintd.so not found, skipping fingerprint auth" >&2
-else
-  for pam_name in sudo polkit-1; do
+pam_auth_re() {
+  echo "^[[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+([^[:space:]]*/)?${1//./\\.}([[:space:]]|\$)"
+}
+pam_add_auth() {
+  local label="$1" rule="$2" pam_name pam_file pam_src
+  shift 2
+  for pam_name in "$@"; do
     pam_file="$pam_dir/$pam_name"
     pam_src="$pam_file"
     [ -e "$pam_src" ] || pam_src="$pam_vendor_dir/$pam_name"
     if ! grep -q '^#%PAM-1.0' "$pam_src" 2>/dev/null; then
-      echo "Skipping fingerprint auth for $pam_name: missing, or no #%PAM-1.0 header" >&2
-    elif ! grep -Eq '^[[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+([^[:space:]]*/)?pam_fprintd\.so([[:space:]]|$)' "$pam_src"; then
+      echo "Skipping $label auth for $pam_name: missing, or no #%PAM-1.0 header" >&2
+    elif ! grep -Eq "$(pam_auth_re "${rule%% *}")" "$pam_src"; then
       [ "$pam_src" = "$pam_file" ] || sudo cp "$pam_src" "$pam_file"
-      sudo sed -i '/^#%PAM-1.0/a auth sufficient pam_fprintd.so' "$pam_file"
+      sudo sed -i "/^#%PAM-1.0/a auth sufficient $rule" "$pam_file"
     fi
   done
+}
+
+# Fingerprint for sudo and polkit (e.g. 1Password unlock); GNOME's login and
+# lock screen are set in Settings. Only if the module exists, since a missing
+# one breaks sudo.
+# https://wiki.archlinux.org/title/Fprint
+pam_fprintd="${DOTUP_PAM_FPRINTD:-/usr/lib/security/pam_fprintd.so}"
+if [ ! -e "$pam_fprintd" ]; then
+  echo "pam_fprintd.so not found, skipping fingerprint auth" >&2
+else
+  pam_add_auth fingerprint pam_fprintd.so sudo polkit-1
+fi
+
+# YubiKey (FIDO2 + PIN) for sudo, polkit and GDM; another display manager needs
+# its PAM file added here. Added after fprintd so it lands above it. The key is
+# registered once (PIN, then touch), or taken from ~/.config/Yubico/u2f_keys,
+# into root-owned /etc/u2f_mappings so a user process can't swap in its own.
+# https://wiki.archlinux.org/title/Universal_2nd_Factor
+pam_u2f="${DOTUP_PAM_U2F:-/usr/lib/security/pam_u2f.so}"
+u2f_map="${DOTUP_U2F_MAPPINGS:-/etc/u2f_mappings}"
+u2f_home="${DOTUP_U2F_KEYS:-$HOME/.config/Yubico/u2f_keys}"
+u2f_rule="pam_u2f.so authfile=$u2f_map cue pinverification=1"
+u2f_user="${USER:-$(id -un)}"
+if [ ! -e "$pam_u2f" ]; then
+  echo "pam_u2f.so not found, skipping YubiKey auth" >&2
+elif grep -q "^$u2f_user:" "$u2f_map" 2>/dev/null || {
+  u2f_line="$(grep -m1 "^$u2f_user:" "$u2f_home" 2>/dev/null)" || {
+    echo "Registering YubiKey: enter its PIN, then touch it"
+    u2f_line="$(pamu2fcfg -N)"
+  } && echo "$u2f_line" | sudo tee -a "$u2f_map" >/dev/null
+}; then
+  # Point a hand-added pam_u2f line at the mapping file, keeping its control.
+  for pam_name in sudo polkit-1 gdm-password; do
+    pam_file="$pam_dir/$pam_name"
+    if grep -q '^#%PAM-1.0' "$pam_file" 2>/dev/null &&
+      grep -Eq "$(pam_auth_re pam_u2f.so)" "$pam_file" &&
+      ! grep -Fq "$u2f_rule" "$pam_file"; then
+      sudo sed -i -E "s#^([[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+)([^[:space:]]*/)?pam_u2f\.so([[:space:]].*)?\$#\1$u2f_rule#" "$pam_file"
+    fi
+  done
+  pam_add_auth YubiKey "$u2f_rule" sudo polkit-1 gdm-password
+else
+  echo "YubiKey not registered (plugged in?), rerun dotup arch" >&2
 fi
 
 # Building AUR packages
