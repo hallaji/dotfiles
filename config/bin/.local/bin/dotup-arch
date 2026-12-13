@@ -122,13 +122,16 @@ sudo pacman -S --needed \
   zsh
 
 # PAM: put "auth sufficient <module> <args>" right after the #%PAM-1.0 header
-# of each named file, once. A file only in /usr/lib/pam.d is copied to
-# /etc/pam.d first, which overrides it.
+# (or after the line using module <after>, if any) of each named file, once. A
+# file only in /usr/lib/pam.d is copied to /etc/pam.d first, which overrides it.
 pam_dir="${DOTUP_PAM_DIR:-/etc/pam.d}"
 pam_vendor_dir="${DOTUP_PAM_VENDOR_DIR:-/usr/lib/pam.d}"
+pam_auth_re() {
+  echo "^[[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+([^[:space:]]*/)?${1//./\\.}([[:space:]]|\$)"
+}
 pam_add_auth() {
-  local label="$1" rule="$2" pam_name pam_file pam_src module
-  shift 2
+  local label="$1" rule="$2" after="$3" pam_name pam_file pam_src module anchor
+  shift 3
   module="${rule%% *}"
   for pam_name in "$@"; do
     pam_file="$pam_dir/$pam_name"
@@ -136,43 +139,65 @@ pam_add_auth() {
     [ -e "$pam_src" ] || pam_src="$pam_vendor_dir/$pam_name"
     if ! grep -q '^#%PAM-1.0' "$pam_src" 2>/dev/null; then
       echo "Skipping $label auth for $pam_name: missing, or no #%PAM-1.0 header" >&2
-    elif ! grep -Eq "^[[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+([^[:space:]]*/)?${module//./\\.}([[:space:]]|\$)" "$pam_src"; then
+    elif ! grep -Eq "$(pam_auth_re "$module")" "$pam_src"; then
+      anchor='^#%PAM-1.0'
+      if [ -n "$after" ] && grep -Eq "$(pam_auth_re "$after")" "$pam_src"; then
+        anchor="^[^#]*${after//./\\.}"
+      fi
       [ "$pam_src" = "$pam_file" ] || sudo cp "$pam_src" "$pam_file"
-      sudo sed -i "/^#%PAM-1.0/a auth sufficient $rule" "$pam_file"
+      sudo sed -i "/$anchor/a auth sufficient $rule" "$pam_file"
     fi
   done
 }
 
 # Fingerprint for sudo and polkit (e.g. 1Password unlock); GNOME's login and
 # lock screen are set in Settings. Only if the module exists, since a missing
-# one breaks sudo.
+# one breaks sudo. Goes below a YubiKey line, if any.
 # https://wiki.archlinux.org/title/Fprint
 pam_fprintd="${DOTUP_PAM_FPRINTD:-/usr/lib/security/pam_fprintd.so}"
 if [ ! -e "$pam_fprintd" ]; then
   echo "pam_fprintd.so not found, skipping fingerprint auth" >&2
 else
-  pam_add_auth fingerprint pam_fprintd.so sudo polkit-1
+  pam_add_auth fingerprint pam_fprintd.so pam_u2f.so sudo polkit-1
 fi
 
-# YubiKey (FIDO2 + PIN) for sudo, polkit and GDM login/lock. Registers the key
-# once (touch it when it blinks); u2f_keys is per-machine and stays out of the
-# repo. Added after fprintd so it lands above it: no key, it falls through.
+# YubiKey (FIDO2 + PIN) for sudo and polkit; login stays on the password so
+# the GNOME keyring unlocks. The key is registered once (PIN, then touch) into
+# a root-owned mapping file, so a user process can't swap in its own key; an
+# existing ~/.config/Yubico/u2f_keys is reused. Never commit either file.
+# Added after fprintd so it lands above it: no key, it falls through.
 # https://wiki.archlinux.org/title/Universal_2nd_Factor
 pam_u2f="${DOTUP_PAM_U2F:-/usr/lib/security/pam_u2f.so}"
-u2f_keys="${DOTUP_U2F_KEYS:-$HOME/.config/Yubico/u2f_keys}"
-if [ ! -s "$u2f_keys" ] && command -v pamu2fcfg &>/dev/null; then
-  echo "Registering YubiKey: enter its PIN and touch it when it blinks..."
-  mkdir -p "$(dirname "$u2f_keys")"
-  if u2f_line="$(pamu2fcfg)"; then
-    (umask 077 && echo "$u2f_line" >"$u2f_keys")
+u2f_map="${DOTUP_U2F_MAPPINGS:-/etc/u2f_mappings}"
+u2f_home="${DOTUP_U2F_KEYS:-$HOME/.config/Yubico/u2f_keys}"
+u2f_args="authfile=$u2f_map cue pinverification=1"
+u2f_user="${USER:-$(id -un)}"
+u2f_ok=
+if [ ! -e "$pam_u2f" ]; then
+  echo "pam_u2f.so not found, skipping YubiKey auth" >&2
+elif grep -q "^$u2f_user:" "$u2f_map" 2>/dev/null; then
+  u2f_ok=1
+else
+  u2f_line="$(grep -m1 "^$u2f_user:" "$u2f_home" 2>/dev/null)" || {
+    echo "Registering YubiKey: enter its PIN, then touch it when it blinks..."
+    u2f_line="$(pamu2fcfg -N)" || u2f_line=
+  }
+  if [ -n "$u2f_line" ] && echo "$u2f_line" | sudo tee -a "$u2f_map" >/dev/null; then
+    u2f_ok=1
   else
     echo "YubiKey not registered (plugged in?), rerun dotup arch" >&2
   fi
 fi
-if [ ! -e "$pam_u2f" ] || [ ! -s "$u2f_keys" ]; then
-  echo "pam_u2f.so or u2f_keys not found, skipping YubiKey auth" >&2
-else
-  pam_add_auth YubiKey "pam_u2f.so cue pinverification=1" sudo polkit-1 gdm-password
+if [ -n "$u2f_ok" ]; then
+  # Bring an existing pam_u2f line (e.g. added by hand) to these args.
+  for pam_name in sudo polkit-1; do
+    pam_file="$pam_dir/$pam_name"
+    if grep -Eq "$(pam_auth_re pam_u2f.so)" "$pam_file" 2>/dev/null &&
+      ! grep -Fq "pam_u2f.so $u2f_args" "$pam_file"; then
+      sudo sed -i -E "s#^([[:space:]]*-?auth[[:space:]]+(\[[^]]*\]|[^[:space:]]+)[[:space:]]+)([^[:space:]]*/)?pam_u2f\.so([[:space:]].*)?\$#\1pam_u2f.so $u2f_args#" "$pam_file"
+    fi
+  done
+  pam_add_auth YubiKey "pam_u2f.so $u2f_args" "" sudo polkit-1
 fi
 
 # Building AUR packages

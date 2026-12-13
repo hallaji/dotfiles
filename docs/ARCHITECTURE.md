@@ -143,18 +143,18 @@ flowchart LR
     classDef check fill:transparent,stroke:#00b196,stroke-width:2px,color:#00b196
 ```
 
-| Capability      | macOS (arm64)                                  | Linux (Arch)                                              |
-| --------------- | ---------------------------------------------- | --------------------------------------------------------- |
-| Provisioning    | `dotup mac` — Homebrew formulae + casks        | `dotup arch` — pacman + yay (AUR) + snap                  |
-| Window manager  | AeroSpace + skhd                               | Hyprland                                                  |
-| Status bar      | SketchyBar                                     | — (none yet)                                              |
-| Window borders  | JankyBorders (`borders`)                       | Hyprland native                                           |
-| App launcher    | Alfred                                         | wofi / dmenu                                              |
-| Service launch  | `dotup services` → launchd (brew services)     | Hyprland session (no dotup hook yet)                      |
-| `daemons` check | `launchctl` labels (skhd, sketchybar, borders) | `pgrep` (Hyprland)                                        |
-| Clipboard       | `pbcopy` / `pbpaste`                           | `wl-clipboard` (Wayland), `xclip` (X11)                   |
-| Secrets / 2FA   | 1Password CLI + pinentry-mac                   | 1Password CLI + YubiKey (pam-u2f) → `sudo` + polkit + GDM |
-| Fingerprint     | Touch ID (not wired to `sudo` yet)             | fprintd → `sudo` + polkit (PAM)                           |
+| Capability      | macOS (arm64)                                  | Linux (Arch)                                        |
+| --------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Provisioning    | `dotup mac` — Homebrew formulae + casks        | `dotup arch` — pacman + yay (AUR) + snap            |
+| Window manager  | AeroSpace + skhd                               | Hyprland                                            |
+| Status bar      | SketchyBar                                     | — (none yet)                                        |
+| Window borders  | JankyBorders (`borders`)                       | Hyprland native                                     |
+| App launcher    | Alfred                                         | wofi / dmenu                                        |
+| Service launch  | `dotup services` → launchd (brew services)     | Hyprland session (no dotup hook yet)                |
+| `daemons` check | `launchctl` labels (skhd, sketchybar, borders) | `pgrep` (Hyprland)                                  |
+| Clipboard       | `pbcopy` / `pbpaste`                           | `wl-clipboard` (Wayland), `xclip` (X11)             |
+| Secrets / 2FA   | 1Password CLI + pinentry-mac                   | 1Password CLI + YubiKey (pam-u2f) → `sudo` + polkit |
+| Fingerprint     | Touch ID (not wired to `sudo` yet)             | fprintd → `sudo` + polkit (PAM)                     |
 
 **Maturity:** macOS is the primary, fully wired setup; the Arch/Hyprland machine
 is supported but minimal and still growing (the `daemons` check only watches
