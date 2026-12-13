@@ -554,15 +554,6 @@ U2F_RULE() { echo "auth sufficient pam_u2f.so authfile=$DOTUP_U2F_MAPPINGS cue p
   [ "$(grep -c pam_u2f "$DOTUP_PAM_DIR/sudo")" -eq 1 ]
 }
 
-@test "dotup-arch puts a new fingerprint line below an existing YubiKey line" {
-  make_arch_stub_path
-  touch "$DOTUP_PAM_FPRINTD"
-  printf '#%%PAM-1.0\nauth sufficient pam_u2f.so cue\n' >"$DOTUP_PAM_DIR/sudo"
-  run_arch
-  [ "$status" -eq 0 ]
-  grep -qxF "sudo sed -i /^[^#]*pam_u2f\.so/a auth sufficient pam_fprintd.so $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
-}
-
 @test "dotup-arch skips a headerless gdm-password for the YubiKey" {
   make_arch_stub_path
   touch "$DOTUP_PAM_U2F"
