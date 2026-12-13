@@ -508,6 +508,31 @@ stub_pamu2fcfg() {
   grep -qF "pam_u2f.so cue pinverification=1 $DOTUP_PAM_DIR/sudo" "$ARCH_LOG"
 }
 
+@test "dotup-arch copies a vendor-only gdm-password before adding the YubiKey" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  mkdir -p "${DOTUP_U2F_KEYS%/*}"
+  echo "me:key" >"$DOTUP_U2F_KEYS"
+  mv "$DOTUP_PAM_DIR/gdm-password" "$DOTUP_PAM_VENDOR_DIR/gdm-password"
+  run_arch
+  [ "$status" -eq 0 ]
+  cp_line="$(grep -nxF "sudo cp $DOTUP_PAM_VENDOR_DIR/gdm-password $DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG" | cut -d: -f1)"
+  sed_line="$(grep -nF "pam_u2f.so cue pinverification=1 $DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG" | cut -d: -f1)"
+  [ "$cp_line" -lt "$sed_line" ]
+}
+
+@test "dotup-arch skips a gdm-password that is missing or has no header" {
+  make_arch_stub_path
+  touch "$DOTUP_PAM_U2F"
+  mkdir -p "${DOTUP_U2F_KEYS%/*}"
+  echo "me:key" >"$DOTUP_U2F_KEYS"
+  echo "auth sufficient pam_u2f.so" >"$DOTUP_PAM_DIR/gdm-password"
+  run_arch
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Skipping YubiKey auth for gdm-password"* ]]
+  run ! grep -F "$DOTUP_PAM_DIR/gdm-password" "$ARCH_LOG"
+}
+
 @test "dotup-arch does not add YubiKey auth twice" {
   make_arch_stub_path
   touch "$DOTUP_PAM_U2F"
