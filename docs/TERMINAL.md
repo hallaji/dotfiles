@@ -254,7 +254,12 @@ The font size is per OS, because Linux turns points into pixels at 96 DPI where
 macOS uses 72, so the same number looks a third larger on Linux.
 `TERMINAL_FONT_SIZE` in `config/env/.env` is 16 on macOS and 13 on Linux, and
 each terminal loads it from a rendered file: Alacritty `font.toml.template` →
-`font.toml`, Ghostty `font.template` → `font`.
+`font.toml`, Ghostty `font.template` → `font`. Ghostty also sets
+`font-size = 16` in its main config as a fallback, which the rendered file
+overrides, so a missing `font` (after a pull adds the template but before
+`stow` and `render-templates` run) keeps the macOS size rather than Ghostty's
+default of 13. Alacritty can't do the same, because its main file overrides its
+imports, so there a missing `font.toml` falls back to Alacritty's default.
 
 ---
 

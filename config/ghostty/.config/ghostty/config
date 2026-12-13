@@ -31,7 +31,11 @@ command = /bin/zsh -l -i -c "tmux has-session 2>/dev/null && exec tmux attach ||
 # └  └─┘┘└┘ ┴
 
 font-family = JetBrainsMono Nerd Font
-# font-size comes from the rendered font file (per-OS, see config-file below).
+# Fallback for macOS. The rendered font file (config-file = ?font above) sets
+# the per-OS size and wins, since Ghostty loads config-file after this file. If
+# it is missing (template not yet stowed or rendered) this keeps 16, not
+# Ghostty's smaller default of 13.
+font-size = 16
 adjust-cell-height = 12
 
 # ┬ ┬┬┌┐┌┌┬┐┌─┐┬ ┬
